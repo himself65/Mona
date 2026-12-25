@@ -1,8 +1,10 @@
 # Mona
 
-[![Mona, a little cat for your Mac](site/assets/cover.jpg)](site/assets/mona.mp4)
+Mona is a little desktop cat for macOS. She chases your cursor, pounces when you click, and settles beside you while you work.
 
-Mona is a native macOS companion. Move the pointer slowly and she stalks it. Flick it behind her and she may stop to look for it. When she runs out of energy, she heads back to bed.
+[![Mona follows the cursor, pounces and sits beside a text selection on a simulated Mac desktop.](Docs/Mona.gif)](site/assets/desk.mp4)
+
+[Watch the silent demo · 13 seconds](site/assets/desk.mp4)
 
 [Download for Mac](https://github.com/himself65/Mona/releases/latest/download/Mona-macOS.zip) · [Release notes and checksum](https://github.com/himself65/Mona/releases/latest) · [Watch the 42-second film](site/assets/mona.mp4) · [How she moves](Docs/StateMachine.md)
 
