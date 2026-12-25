@@ -20,7 +20,7 @@ The download is ad hoc signed and has no Apple notarization. macOS may block the
 
 - **Chase.** Draw two tight circles. Mona turns in place, loses her balance and takes a moment to recover. A distant click makes her crouch and pounce.
 - **Rest.** Choose **Go to Bed** for quiet time. At 18% energy she can also head home on her own. Click her bed to wake her.
-- **Groom.** In **Play**, choose **Groom** to watch Mona lick each paw, wash behind her ears and curl around to groom her coat. Set **Nap after inactivity** to 15 seconds or longer, or **Never**, to let her do it on her own.
+- **Groom.** Leave the pointer still and Mona will wash her face and groom her coat before her first nap. Later she sometimes just wipes one ear. For the full routine anytime, choose **Groom** from the menu bar cat or the **Play** tab. **Settings → Nap after inactivity → Automatic** gives her time to finish.
 - **Explore.** In **Play**, throw the ball of yarn. In **Moves**, step through the animation frames or inspect the skeleton. The practice area has its own energy meter.
 
 The floating cat lets clicks through to the app underneath. Use the **Tricks** practice area for these gestures.

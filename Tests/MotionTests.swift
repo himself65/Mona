@@ -206,7 +206,7 @@ import Foundation
                 else if t < 12.4 {
                     expect(m.pose == .groom && p.status.state == .resting, "wash cut short at \(t)")
                     expect(abs(m.time-(t-2.8)) < 1e-8)
-                    if m.time > 0.55 { expect(abs(m.yaw-Pose.groomYaw) < 0.003) }
+                    if m.time > 0.55 { expect(abs(m.yaw+Pose.groomYaw) < 0.003) }
                     frames.insert(Int(m.time*Double(clip.frames)/clip.seconds))
                 } else if t < 12.9 { expect(m.pose == .sit) }
                 else if t < 15 { expect(m.pose == .lie) }
@@ -238,12 +238,26 @@ import Foundation
                                  facingTarget:-0.78,companionTarget:perch).moment
             if i == 120 { expect(m.gaze != .zero) }
             if t >= 3.4 {
-                expect(m.pose == .groom && m.gaze == .zero && abs(m.yaw-Pose.groomYaw) < 0.003)
+                expect(m.pose == .groom && m.gaze == .zero && abs(m.yaw+Pose.groomYaw) < 0.003)
                 expect(stage.snapshot.position == perch)
             }
         }
 
-        // Explicit grooming can finish even with the default 4.3 s nap delay.
+        // Motion and clicks leading up to a menu selection belong to that
+        // selection. The next genuine click must still interrupt the wash.
+        for gap in [0.016, 0.6] {
+            var menu = Trace()
+            menu.step(0)
+            let selected = CGPoint(x:0,y:-86)
+            menu.cat.click(at:selected,now:gap-0.004)
+            menu.cat.trigger(.groom,now:gap,duration:clip.seconds,pointer:selected)
+            expect(menu.step(gap+0.001,0,-86).pose == .groom)
+            expect(menu.step(gap+0.020,0,-86).pose == .groom)
+            menu.cat.click(at:selected,now:gap+0.10)
+            expect(menu.step(gap+0.11,0,-86).pose == .left)
+        }
+
+        // Explicit grooming can finish even with the fixed 4.3 s nap delay.
         var demo = Trace()
         demo.step(0)
         demo.cat.trigger(.groom,now:1,duration:clip.seconds)
@@ -264,7 +278,43 @@ import Foundation
         let f = home.cat.update(now:11.1,mouse:.zero,screen:home.screen,size:home.size,buttons:0,
                                 bed:CGPoint(x:400,y:350))
         expect(f.moment.pose != .groom && home.status.den == .returning)
-        print("Passed complete grooming, nap timing, steady aim, interruption, cooldown and manual replay")
+        var hidden = Motion()
+        for i in 0...120 {
+            let t = Double(i)/60
+            let sample = hidden.update(now:t, mouse:.zero, screen:p.screen, size:p.size,
+                                       buttons:0, allowIdleWash:i==120)
+            expect((sample.moment.pose == .groom) == (i==120), "hidden desktop spent its wash")
+        }
+
+        // A brief interruption before the first ear stroke should not
+        // cost a whole cooldown. A completed wash should.
+        var natural = Trace(nap: Motion.automaticNap)
+        natural.step(0)
+        for i in 1...120 { natural.step(Double(i)/60) }
+        expect(natural.status.pose == .groom)
+        expect(natural.step(2.02,10).pose != .groom)
+        var attempts = 0
+        for i in 122...1080 {
+            let previous = natural.status.pose
+            let current = natural.step(Double(i)/60,10)
+            if current.pose == .groom && previous != .groom {
+                attempts += 1
+                expect(current.time == 0 && Double(i)/60 < 5)
+            }
+        }
+        expect(attempts == 1 && natural.status.pose == .sleep)
+        var starts: [Double] = []
+        for i in 1081...60*148 {
+            // Real travel wakes her after each rest. The first pause is
+            // inside the cooldown, the later pauses alternate short washes.
+            let t = Double(i)/60
+            let x = [19,42,84,126].filter { t >= Double($0) }.count
+            let previous = natural.status.pose
+            let m = natural.step(t,10+Double(x)*80)
+            if m.pose == .groom && previous != .groom { starts.append(m.time) }
+        }
+        expect(starts == [2.24,5.94,4.01], "Unexpected wash order: \(starts)")
+        print("Passed complete grooming, nap timing, steady aim, retry, variation, cooldown and manual replay")
     }
 
 
@@ -303,6 +353,8 @@ import Foundation
                 }
             }
             var p=Trace()
+            // Leave time to inspect the settled heading before any wash.
+            p.nap = 15
             for i in 0...fps {
                 let t=Double(i)/hz
                 p.step(t,-1100*t)

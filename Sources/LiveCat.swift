@@ -165,6 +165,9 @@ final class LiveCat {
         g.draw(image,in:CGRect(x:0,y:0,width:256,height:256))
         g.restoreGState()
 
+        if m.pose == .groom && m.trick == .none && !bones {
+            SpriteBank.groomAccent(g,time:m.time,head:head,hip:points[2],yaw:m.yaw)
+        }
         if m.trick != .none {
             let u = m.trickPhase
             let amount = min(1,6*u,6*(1-u))

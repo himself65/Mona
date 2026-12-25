@@ -56,7 +56,7 @@ final class Companion {
         self.folder = dir
         relay = RelayModel(defaults:defaults,folder:dir)
         defaults.register(defaults:["title":"Mona","size":78.0,"enabled":true,"voice":true,
-                                    "nap":4.3,"cursorReactions":true,"controlReactions":false,
+                                    "nap":Motion.automaticNap,"cursorReactions":true,"controlReactions":false,
                                     "autoRest":true,"bedOnLeft":false])
         autoRest = defaults.bool(forKey:"autoRest")
         bedOnLeft = defaults.bool(forKey:"bedOnLeft")

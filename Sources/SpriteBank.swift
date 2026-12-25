@@ -165,6 +165,12 @@ final class SpriteBank {
         g.draw(image,in:CGRect(x:0,y:0,width:256,height:256))
         g.restoreGState()
         switch m.pose {
+        case .groom where m.trick == .none:
+            if key.flipped { g.translateBy(x:256,y:0); g.scaleBy(x:-1,y:1) }
+            // The atlas has one camera. Use the projected head at each ear
+            // contact and the near hip during the final coat stroke.
+            Self.groomAccent(g,time:m.time,head:CGPoint(x:m.time < 4 ? 128:143,y:135),
+                             hip:CGPoint(x:103,y:167),yaw:Pose.groomYaw)
         case .yarn:
             guard showYarn else { return }
             if key.flipped { g.translateBy(x:256,y:0); g.scaleBy(x:-1,y:1) }
@@ -210,6 +216,52 @@ final class SpriteBank {
                 g.restoreGState()
             }
         default: break
+        }
+    }
+
+    /// A short trail curves down outside each ear as the paw sweeps the
+    /// cheek. Fade at oblique angles where the near paw can hide the face.
+    static func groomAccent(_ g:CGContext,time:Double,head:CGPoint,hip:CGPoint,yaw:Double) {
+        let finish = time > 8
+        let right = time < 4
+        let phase = (time - (finish ? 8.29 : right ? 3.0 : 5.16)) / (finish ? 0.48:0.42)
+        guard phase > 0 && phase < 1 else { return }
+        let visible = min(1, max(0, (cos(yaw)-0.42)*3))
+        guard visible > 0 else { return }
+        g.saveGState()
+        defer { g.restoreGState() }
+        g.setAlpha(visible * min(1, 5*phase, 4*(1-phase)))
+        g.setFillColor(red:0.99,green:0.68,blue:0.075,alpha:1)
+        g.setStrokeColor(gray:1,alpha:1)
+        g.setLineWidth(3)
+        g.setLineJoin(.round)
+        if finish {
+            g.translateBy(x:hip.x-30,y:hip.y-32-20*phase)
+            g.rotate(by:0.55*phase-0.1)
+            let size = 14*sin(.pi*phase)
+            g.scaleBy(x:size,y:size)
+            g.setLineWidth(0.21)
+            g.move(to:CGPoint(x:0,y:-1))
+            for _ in 0..<4 {
+                g.addQuadCurve(to:CGPoint(x:1,y:0),control:CGPoint(x:0.14,y:-0.14))
+                g.rotate(by:.pi/2)
+            }
+            g.closePath()
+            g.drawPath(using:.fillStroke)
+        } else {
+            g.translateBy(x:head.x,y:head.y)
+            g.scaleBy(x:right ? -1:1,y:1)
+            let y = -32 + 43*phase
+            for i in 0...1 {
+                let x = 66.0 - 15*phase + 12*Double(i)
+                let mid = y - 7*Double(i)
+                let half = (18.0-6*Double(i))*sin(.pi*phase)
+                g.move(to:CGPoint(x:x,y:mid-half))
+                g.addQuadCurve(to:CGPoint(x:x-4,y:mid+half),control:CGPoint(x:x+11,y:mid))
+                g.addQuadCurve(to:CGPoint(x:x,y:mid-half),control:CGPoint(x:x-1,y:mid))
+                g.closePath()
+                g.drawPath(using:.fillStroke)
+            }
         }
     }
 

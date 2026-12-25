@@ -129,6 +129,53 @@ import Foundation
         check(yellow.peak > 0, "stuck after leaving minimize")
     }
 
+    static func idleGrooming(_ fps: Int) {
+        // Purr and stretch outlast the old 2.2 s threshold for lying down.
+        for initial in [Interest.plain, .text, .palm, .resize] {
+            var trace = Trace(fps:fps, nap:Motion.automaticNap)
+            var washFrames = 0
+            while trace.now < 18 {
+                let t = trace.now
+                // A cursor can change without moving. Hand tremor should
+                // neither postpone the wash forever nor interrupt it.
+                let input: Interest = (4..<6).contains(t) ? .help : initial
+                let tremor = initial == .plain && t < 4 && !trace.frame.isMultiple(of:2)
+                let dx = tremor ? 4.0 : (6..<8).contains(t) ? 4*sin(5*t) : 0
+                let m = trace.step(input, at:CGPoint(x:home.x+dx,y:home.y))
+                if m.pose == .groom {
+                    let expected = Double(washFrames)/Double(fps)
+                    check(abs(m.time - expected) < 0.001, "wash skipped or restarted at \(t)")
+                    washFrames += 1
+                }
+                if trace.frame == fps*4 {
+                    check(m.pose == .groom, "no automatic wash for \(initial) at \(fps) Hz")
+                    var move = trace, click = trace
+                    let away = CGPoint(x:home.x+40, y:home.y)
+                    check(move.step(initial, at:away).pose != .groom, "wash ignored travel")
+                    check(click.step(initial, buttons:1).pose != .groom, "wash ignored press")
+                    check(click.step(initial, at:away, buttons:1).pose != .groom, "wash ignored drag")
+                }
+                if m.pose == .sleep { break }
+            }
+            check(Double(washFrames)/Double(fps) >= Pose.groom.clip.seconds, "incomplete wash at \(fps) Hz")
+            check(trace.status.pose == .sleep, "automatic wash prevented sleep")
+        }
+
+        for seconds in [4.3, 5.0] {
+            var trace = Trace(fps:fps, nap:seconds)
+            var licked = false, wiped = false
+            while trace.now < seconds {
+                let m = trace.step(.plain)
+                check(m.pose != .sleep, "early nap at \(trace.now)")
+                guard m.pose == .groom else { continue }
+                if (1.6...2.68).contains(m.time) || (4.29...4.9).contains(m.time) { licked = true }
+                if (2.93...3.29).contains(m.time) || (5.12...5.4).contains(m.time) { wiped = licked }
+            }
+            check(wiped, "missing lick and ear wipe before the \(seconds) s nap at \(fps) Hz")
+            check(trace.step(.plain).pose == .sleep, "wash delayed the \(seconds) s nap")
+        }
+    }
+
     static func selection() {
         var trace = Trace()
         for _ in 0..<30 { trace.step(.text) }
@@ -232,6 +279,8 @@ import Foundation
         interruptions()
         selection()
         edges()
+        for fps in [15,30,60,120] { idleGrooming(fps) }
+        print("PASS automatic grooming, cursor changes and short pre-nap washes at 15/30/60/120 Hz")
         for fps in [30,60,120] {
             dwell(fps)
             orbit(fps)

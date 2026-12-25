@@ -166,6 +166,11 @@ private extension Pose {
 /// Pointer coordinates are AppKit points, with the y axis up. All clocks run
 /// on monotonic seconds. No system calls are needed to replay an input trace.
 struct Motion {
+    // Automatic counts grooming separately from the usual idle-to-nap delay.
+    // Positive values are fixed deadlines. Zero disables idle naps.
+    static let automaticNap = -1.0
+    private static let usualNap = 4.3
+
     /// Only durable physical state crosses displays. Input history, windows,
     /// queued clicks and unfinished gestures belong to the source computer.
     struct Carry: Codable {
@@ -388,6 +393,7 @@ struct Motion {
             restRequested = false
             restArmed = false
             den = .returning
+            wash = nil
             denSince = now
             reaction = nil; wake = nil; cue = nil; paw = nil; clickPoint = nil
             taps.removeAll(keepingCapacity:true)
@@ -584,7 +590,26 @@ struct Motion {
     private var strideScale = 1.0
     private var lift = 0.0
     private var activity = 0.0
-    private var lastGroom = -Double.infinity
+    // Each excerpt begins and ends near a seated pose. Play it at the
+    // recorded speed even when there is only time to wash one ear.
+    private enum Wash: CaseIterable {
+        case full, rightEar, coat, leftEar
+
+        var range: Range<Double> {
+            switch self {
+            case .full: return 0..<Pose.groom.clip.seconds
+            case .rightEar: return 2.24..<3.96
+            case .coat: return 5.94..<Pose.groom.clip.seconds
+            case .leftEar: return 4.01..<5.93
+            }
+        }
+        var duration: Double { range.upperBound - range.lowerBound }
+    }
+    private var wash: Wash?
+    private var washYaw = Pose.groomYaw
+    private var washIndex = 0
+    private var groomReady = -Double.infinity
+
     private var anchor = CGPoint.zero
     private var wake: (start: Double, origin: CGPoint, quick: Bool, offset: Double)?
     /// Clicks cause an immediate paw tap. In parallel, keep a bounded history
@@ -714,9 +739,7 @@ struct Motion {
         activity = now
     }
 
-    /// A button may be released entirely between two polls. Preserve the click
-    /// here and deduplicate its matching pressed-mask edge in update().
-    mutating func trigger(_ pose: Pose, now: Double, duration: Double) {
+    mutating func trigger(_ pose: Pose, now: Double, duration: Double, pointer: CGPoint? = nil) {
         guard den == .away, now.isFinite, duration.isFinite, reaction?.pose != .dizzy else { return }
         if pose.paw {
             press(pose, now, duration)
@@ -734,7 +757,12 @@ struct Motion {
                 orbit.pause(now)
             } else {
                 reaction = nil
-                if pose == .groom, let frame { anchor = frame.mouse }
+                if pose == .groom {
+                    // Menu selection can move the pointer and queue a click
+                    // between timer ticks. Only subsequent input cancels.
+                    clickPoint = nil
+                    anchor = pointer ?? frame?.mouse ?? anchor
+                }
                 cue = (pose, now, now + max(0, duration))
             }
         }
@@ -797,10 +825,10 @@ struct Motion {
     }
 
     mutating func update(now: Double, mouse: CGPoint, screen: CGRect, size: CGFloat,
-                         buttons mask: Int, napAfter: Double = 4.3,
+                         buttons mask: Int, napAfter: Double = Motion.automaticNap,
                          centerTarget: CGPoint? = nil, facingTarget: Double? = nil,
                          companionTarget: CGPoint? = nil, interest: Interest = .plain,
-                         bed: CGPoint? = nil, autoRest: Bool = true) -> (center: CGPoint, moment: Moment) {
+                         bed: CGPoint? = nil, autoRest: Bool = true, allowIdleWash: Bool = true) -> (center: CGPoint, moment: Moment) {
         guard now.isFinite, mouse.x.isFinite, mouse.y.isFinite, size.isFinite else { return (center,current) }
         if let frame, frame.time > now { self = Motion() }
         let bounds = screen.standardized
@@ -850,7 +878,7 @@ struct Motion {
             // resting radius before it starts to get up.
             activity = current.pose == .sit ? now-1.001 : now
             anchor = mouse
-        } else if current.pose == .sit && dist>2.25 && hypot(travel.x,travel.y)>0.4 {
+        } else if napAfter != Self.automaticNap && current.pose == .sit && dist>2.25 && hypot(travel.x,travel.y)>0.4 {
             // Watch small adjustments without standing up or starting a nap
             // midway through the gesture.
             activity = max(activity,now-1.001)
@@ -941,14 +969,16 @@ struct Motion {
         }
         let oldCenter = center
         let oldYaw = yaw
-        let freeze = (sleeping && !moved && !busy && !changedScreen) || waking != nil || cue?.pose == .groom
+        let restingStill = (sleeping || wash != nil) && !moved && !busy && !changedScreen
+        let freeze = restingStill || waking != nil || cue?.pose == .groom
         let waiting = searching || (sight.phase == .pouncing && sight.progress<0.16)
         let remembered = searching ? sight.lastSeen ?? center : mouse
         let exact = waiting ? nil : sight.landing ?? centerTarget
         pursue(remembered,in:bounds,size:width,now:now,dt:dt,snap:changedScreen,gap:gap,
                hold:freeze || waiting,busy:busy || searching,centerTarget:exact,
                companionTarget:waiting ? center : companionTarget)
-        var decision = resolve(now:now,size:width,napAfter:napAfter,hit:hit,roll:roll,waking:waking)
+        var decision = resolve(now:now,size:width,napAfter:napAfter,allowIdleWash:allowIdleWash,
+                               hit:hit,roll:roll,waking:waking)
         if sight.phase == .pouncing {
             decision = Transition(.interaction,.both,sight.progress*Pose.both.clip.seconds)
         } else if searching {
@@ -958,7 +988,7 @@ struct Motion {
         }
         // An observation is allowed to decorate a settled cat, never to
         // interrupt a chase, sleep, an explicit click, or an unfinished fall.
-        let available = sight.phase == .tracking && decision.state == .resting && decision.pose != .lie && !exhausted &&
+        let available = sight.phase == .tracking && decision.state == .resting && decision.pose != .lie && decision.pose != .groom && !exhausted &&
             (companionTarget.map { distance(center,$0) < max(13,width*0.2) } ?? true)
         if let response = notice.observe(searching ? .plain : interest, now:now, available:available) {
             decision = Transition(.interaction,response.pose,response.clock)
@@ -992,8 +1022,27 @@ struct Motion {
         let doubt = orbit.center == nil ? 0.0 : (0.48 + 0.52*smooth((orbit.progress-4.3)/4))
         confusion += (doubt-confusion)*(1-exp(-dt/0.09))
         if confusion < 0.005 { confusion = 0 }
+        // Hover changes cannot steal a wash. Clicks, scrolling and real
+        // travel still take priority. If interrupted before the first ear
+        // stroke, offer another chance soon instead of wasting a full minute.
+        if let wash, decision.wash == nil {
+            let elapsed = now-began
+            let visible = wash == .full ? 3.32 : wash.duration*0.75
+            if elapsed < visible {
+                groomReady = now + 1.5
+            } else if napAfter == Self.automaticNap || (napAfter > 0 && napAfter < 15) {
+                washIndex = (washIndex+1) % Wash.allCases.count
+            }
+        }
+        if decision.wash != nil && wash == nil {
+            groomReady = now + (napAfter == Self.automaticNap ? 36 : 60)
+        }
+        wash = decision.wash
+        // Hold the natural nap clock at the start of the seated rest. Only
+        // fixed nap settings count the time spent grooming towards sleep.
+        if wash != nil && napAfter == Self.automaticNap { activity = now-1.001 }
+        if next == .groom, let cue { groomReady = cue.start + 60 }
         current = present(next, time:clock, now:now, snap:changedScreen)
-        if next == .groom { lastGroom = cue?.start ?? began }
         let engaged = (state == .resting || notice.active != .plain) && next != .lie && next != .groom
         var wanted = SIMD3<Float>.zero
         if engaged, companionTarget != nil {
@@ -1084,16 +1133,24 @@ struct Motion {
         let state: State
         let pose: Pose
         let clock: Double?
+        let wash: Wash?
         init(_ state: State, _ pose: Pose, _ time: Double? = nil) {
+            wash = nil
             self.state = state
             self.pose = pose
             clock = time
+        }
+        init(_ section: Wash, elapsed: Double) {
+            state = .resting
+            pose = .groom
+            wash = section
+            clock = section.range.lowerBound + elapsed
         }
     }
 
     /// Resolve from the previous state and the current observations without
     /// side effects. Only enter() commits the result and releases old locks.
-    private func resolve(now: Double, size: Double, napAfter: Double,
+    private func resolve(now: Double, size: Double, napAfter: Double, allowIdleWash: Bool,
                          hit: (Pose,Double)?, roll: Double?,
                          waking: Double?) -> Transition {
         if let r = reaction {
@@ -1114,23 +1171,46 @@ struct Motion {
         if now-pivot < Pose.pivot.clip.seconds { return Transition(chasing,.pivot) }
         if now-brake < Pose.brake.clip.seconds { return Transition(chasing,.brake) }
         if pursuit.active { return Transition(chasing,pace(size)) }
-        if napAfter > 0 && quiet >= napAfter { return Transition(.sleeping,.sleep) }
-        let lying = max(1.0,napAfter-Pose.lie.clip.seconds)
-        if napAfter > 1 && quiet+1e-9 >= lying {
-            // The first 30% lowers a standing cat. We are already sitting.
-            let progress = bound((quiet-lying)/(napAfter-lying))
-            return Transition(.resting,.lie,(0.30+0.70*progress)*Pose.lie.clip.seconds)
-        }
+        let automatic = napAfter == Self.automaticNap
+        let deadline = automatic ? Self.usualNap : napAfter
+        if deadline > 0 && quiet >= deadline { return Transition(.sleeping,.sleep) }
         if quiet < 1 { return Transition(.resting,.idle) }
-        let left = napAfter > 0 ? lying-quiet : Double.infinity
-        // Start at the first frame and budget for the complete wash and settle.
-        // An interrupted wash cannot resume partway through a lick.
-        let length = Pose.groom.clip.seconds
-        if current.pose == .groom && state == .resting && now-began < length {
-            return Transition(.resting,.groom)
+
+        let short = !automatic && deadline > 0 && deadline < 15
+        let lying = max(1.0,deadline-Pose.lie.clip.seconds)
+        let left = deadline > 0 ? lying-quiet : Double.infinity
+        // Fixed short timers can fit one lick and ear sweep, then the
+        // seated part of Lie. A late frame never starts halfway into a wash.
+        if let wash, now-began < wash.duration {
+            return Transition(wash,elapsed:now-began)
         }
-        if quiet >= 2.8 && now-lastGroom >= 60 && left >= length+0.2 && notice.active == .plain {
-            return Transition(.resting,.groom)
+        // Wait for a stationary palm or resize reaction to finish. The
+        // desktop should never spend its next wash hidden behind Studio.
+        let ready = allowIdleWash && wash == nil && now >= groomReady && !exhausted
+        if ready && automatic && quiet >= 1.6 && quiet < deadline-0.45 &&
+            !(current.pose == .lie && state == .resting) {
+            if notice.active != .plain { return Transition(.resting,.sit) }
+            return Transition(Wash.allCases[washIndex],elapsed:0)
+        }
+        if ready && notice.active == .plain {
+            if short && quiet >= 1.20 && quiet < lying {
+                let ear: Wash = washIndex.isMultiple(of:2) ? .rightEar : .leftEar
+                if deadline-quiet >= ear.duration+1.10 {
+                    return Transition(ear,elapsed:0)
+                }
+            }
+            if !automatic && !short && quiet >= 2.8 && left >= Wash.full.duration+0.2 {
+                return Transition(.full,elapsed:0)
+            }
+        }
+        if deadline > 1 && quiet+1e-9 >= lying {
+            // Ease down from the actual end of a short wash, without
+            // skipping straight into the middle of the lying-down pose.
+            var start = lying
+            if short && wash != nil { start = quiet }
+            if short && current.pose == .lie && state == .resting { start = max(lying,began-activity) }
+            let progress = bound((quiet-start)/max(0.001,deadline-start))
+            return Transition(.resting,.lie,(0.30+0.70*progress)*Pose.lie.clip.seconds)
         }
         let sniff = (quiet-1).truncatingRemainder(dividingBy:15)-8
         if sniff >= 0 && sniff < Pose.sniff.clip.seconds && left >= Pose.sniff.clip.seconds-sniff {
@@ -1439,8 +1519,12 @@ struct Motion {
         } else if let pivotPoint = orbit.center {
             aim = atan2(mouse.x-pivotPoint.x,pivotPoint.y-mouse.y)
         } else if next == .groom {
-            // Keep the near forepaw visible. The rig turns the torso for coat care.
-            aim = Pose.groomYaw
+            // Keep the face visible without flipping across the pointer.
+            // Hold this heading even if the resting pointer drifts.
+            if current.pose != .groom || snap {
+                washYaw = (home < 0 ? -1 : 1) * Pose.groomYaw
+            }
+            aim = washYaw
         } else if let facingTarget, facingTarget.isFinite {
             aim = facingTarget
         } else if notice.active != .plain || next.paw || next.atRest || next == .meow || next == .wake {

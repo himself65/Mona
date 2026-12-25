@@ -82,7 +82,7 @@ final class Desktop {
         }
         pet.onCue = { [weak self] pose, duration in
             guard let self, self.pet.enabled, self.pet.relay.here, !self.crossingEdge, !self.resting else { return }
-            self.motion.trigger(pose,now:self.now,duration:duration)
+            self.motion.trigger(pose,now:self.now,duration:duration,pointer:NSEvent.mouseLocation)
             self.lastChange = self.now
             self.schedule(60)
         }
@@ -250,7 +250,8 @@ final class Desktop {
             result = motion.update(now:t,mouse:mouse,screen:bounds,size:size,
                                    buttons:buttons,napAfter:pet.nap,centerTarget:transfer.door,
                                    companionTarget:target,interest:crossing ? .plain:focus,
-                                   bed:pillow,autoRest:pet.autoRest && !crossing)
+                                   bed:pillow,autoRest:pet.autoRest && !crossing,
+                                   allowIdleWash:window.isVisible && !crossing)
         }
         let m = result.moment
         let snapshot = motion.snapshot
@@ -402,7 +403,10 @@ final class MonaApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
         item(pet.enabled ? String(localized: "Hide Desktop Cat") : String(localized: "Show Desktop Cat"),#selector(toggle))
         item(pet.voice ? String(localized: "Mute Meows") : String(localized: "Enable Meows"),#selector(sound))
-        if pet.enabled && pet.relay.here && pet.den == .away { item(String(localized: "Pounce"),#selector(wave)) }
+        if pet.enabled && pet.relay.here && pet.den == .away {
+            item(String(localized: "Pounce"),#selector(wave))
+            item(String(localized: "Groom"),#selector(groom))
+        }
         menu.addItem(.separator())
         item(String(localized: "Quit Mona"),#selector(quit),"q")
     }
@@ -433,6 +437,10 @@ final class MonaApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
     @objc func toggle() { pet.enabled.toggle() }
     @objc func sound() { pet.voice.toggle() }
     @objc func wave() { pet.demo(.both) }
+    @objc func groom() {
+        // Finish tracking the menu selection before watching for new clicks.
+        DispatchQueue.main.async { [weak self] in self?.pet.demo(.groom) }
+    }
     @objc func quit() { NSApp.terminate(nil) }
 
     // Runs in an isolated preferences suite. No synthetic global events or volume changes.
@@ -456,6 +464,8 @@ final class MonaApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let audio = try? AVAudioPlayer(contentsOf:Bundle.main.url(forResource:"Meow",withExtension:"wav")!)
         verify((audio?.duration ?? 0)>0.5,"decodable meow")
         verify(status.button?.image?.isTemplate == true && menu.items.count >= 5,"menu")
+        verify(pet.nap == Motion.automaticNap && menu.items.contains { $0.action == #selector(groom) },
+               "automatic nap preference and menu grooming action")
         let face = MenuIcon.path()
         verify(face.contains(CGPoint(x: 9, y: 7), using: .evenOdd) &&
                !face.contains(CGPoint(x: 5.5, y: 9.5), using: .evenOdd) &&
@@ -484,6 +494,10 @@ final class MonaApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
             toggle()
             verify(!desktop.window.isVisible,"hide desktop cat")
             toggle()
+            menu.performActionForItem(at:menu.indexOfItem(withTarget:self,andAction:#selector(groom)))
+            try? await Task.sleep(for:.milliseconds(60))
+            desktop.tick()
+            verify(desktop.sprite.moment.pose == .groom,"menu grooming reaches the desktop")
             pet.demo(.meow,audible:false)
             desktop.tick()
             verify(desktop.sprite.moment.pose == .meow,"silent reaction")

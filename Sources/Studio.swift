@@ -656,10 +656,12 @@ private struct Settings: View {
                     Text(String(localized: "Nap after inactivity"))
                     Spacer()
                     Picker(String(localized: "Nap after inactivity"),selection:$pet.nap) {
-                        Text(String(localized: "4.3 s (default)")).tag(4.3)
+                        Text(String(localized: "Automatic")).tag(Motion.automaticNap)
+                        Text(String(localized: "4.3 seconds")).tag(4.3)
                         Text(String(localized: "5 seconds")).tag(5.0);Text(String(localized: "15 seconds")).tag(15.0);Text(String(localized: "30 seconds")).tag(30.0)
                         Text(String(localized: "1 minute")).tag(60.0);Text(String(localized: "Never")).tag(0.0)
                     }.labelsHidden().frame(width:142)
+                        .help(String(localized: "Automatic lets Mona groom before her nap."))
                 }
                 Divider()
                 HStack {

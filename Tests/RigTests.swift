@@ -7,9 +7,9 @@ import Metal
     // Sample the actual licks between atlas frames. Use the same joints as
     // the inspector and verify the tongue renders on the mouth side of the fur.
     static func grooming(_ gpu: KittenGPU) throws {
-        func sample(_ seconds: Double, tongue: Bool = false) throws -> [SIMD4<Float>] {
+        func sample(_ seconds: Double, tongue: Bool = false, yaw: Double = Pose.groomYaw) throws -> [SIMD4<Float>] {
             let frame = SIMD4<Float>(Pose.groom.rigID, Float(seconds/Pose.groom.clip.seconds),
-                                     Float(Pose.groomYaw), 2)
+                                     Float(yaw), 2)
             let (image, joints) = try gpu.image(frame, motion: .init(1,0,0,0),
                                                previous: .init(-1,0,1,1), side: 256)
             guard let data = image.dataProvider?.data, let bytes = CFDataGetBytePtr(data)
@@ -31,6 +31,8 @@ import Metal
         let leftEar = try sample(5.22)
         let flank = try sample(6.65, tongue: true)
         let rear = try sample(7.81, tongue: true)
+        let opposite = try sample(7.81, tongue: true, yaw: -Pose.groomYaw)
+        precondition(abs(rear[26].x-opposite[26].x)<0.1)
         let end = try sample(Pose.groom.clip.seconds)
         precondition(high[13].z > low[13].z + 0.24 && high[17].z < 0.14)
         precondition(rightEar[13].z > rightEar[0].z && rightEar[17].z < 0.14)

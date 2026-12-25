@@ -39,6 +39,7 @@ import Foundation
 
     static func run(_ name: String, _ hz: Int, _ seconds: Double, size: Double = 78,
                     screen: CGRect = CGRect(x:-3000,y:-2000,width:6000,height:4000),
+                    napAfter: Double = Motion.automaticNap,
                     buttons: (Double)->Int = { _ in 0 },
                     events: (Double,inout Motion)->Void = { _,_ in },
                     centerTarget: (Double)->CGPoint? = { _ in nil },
@@ -52,7 +53,7 @@ import Foundation
             let t = Double(i)/fps
             let p = path(t)
             events(t,&cat)
-            let frame = cat.update(now:t,mouse:p,screen:screen,size:size,buttons:buttons(t),
+            let frame = cat.update(now:t,mouse:p,screen:screen,size:size,buttons:buttons(t),napAfter:napAfter,
                                    centerTarget:centerTarget(t))
             let q = frame.center
             if let last = frames.last {
@@ -226,7 +227,7 @@ import Foundation
         orbit.check(orbit.frames.contains { $0.moment.circling } &&
                     orbit.frames.contains { $0.moment.pose == .dizzy } &&
                     orbit.frames.last!.gap<55,"orbit never locked or failed to catch up")
-        let wake = run("wake and chase",fps,8) { t in
+        let wake = run("wake and chase",fps,8,napAfter:4.3) { t in
             CGPoint(x:t<4.6 ? 0:960,y:0)
         }
         wake.checkLimits()

@@ -270,7 +270,9 @@ inline void grooming(thread Cat &c,float t) {
     lick(nod,coat,drag,s,7.578f,.452f);
     lick(nod,coat,drag,s,8.087f,.426f);
     c.lap+=coat; c.pull+=drag;
-    c.yaw+=1.041f*down;
+    // Keep the muzzle in profile for either resting angle as she curls up.
+    float frontal=1.f-smoothstep(.22f,.76f,abs(c.yaw));
+    c.yaw+=(1.041f+(.21f-c.yaw)*frontal)*down;
     c.hip=mix(c.hip,float3(.052f,.428f,-.417f),down);
     c.shoulder=mix(c.shoulder,float3(.021f,.395f+.021f*nod,.364f),down);
     c.head=mix(c.head,float3(-.085f,.866f,.687f),down);
