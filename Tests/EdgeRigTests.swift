@@ -13,7 +13,7 @@ import Metal
         let path = URL(fileURLWithPath:"Renderer/Cat.metal").standardizedFileURL
         let gpu = try KittenGPU(source:String(contentsOf:path,encoding:.utf8))
         let side = 112
-        let border = (0..<side).flatMap { [$0,side*side-1-$0,side*$0,side*$0+side-1] }
+        let border = frameBorder(side: side)
         let ticks = Array(Set(Array(stride(from:0,through:100,by:2)) + [65,67,71,73,75,99])).sorted()
         var count = 0
         for direction in -8..<8 {

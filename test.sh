@@ -29,11 +29,11 @@ xcrun swiftc "${opts[@]}" Sources/Motion.swift Tests/MotionTests.swift -o "$tmp/
 "$tmp/motion"
 xcrun swiftc "${opts[@]}" Sources/Motion.swift Tests/Pursuit.swift -o "$tmp/pursuit"
 "$tmp/pursuit"
-xcrun swiftc "${opts[@]}" Sources/{Motion,SpriteBank}.swift Tests/Frames.swift -o "$tmp/frames"
+xcrun swiftc "${opts[@]}" Sources/{Motion,SpriteBank}.swift Tests/FrameBorder.swift Tests/Frames.swift -o "$tmp/frames"
 "$tmp/frames"
 xcrun swiftc "${opts[@]}" -O Sources/Motion.swift Tests/Replay.swift -o "$tmp/replay"
 "$tmp/replay"
-xcrun swiftc "${opts[@]}" Sources/{Motion,SpriteBank,KittenGPU,LiveCat}.swift Tests/RigTests.swift -o "$tmp/rig"
+xcrun swiftc "${opts[@]}" Sources/{Motion,SpriteBank,KittenGPU,LiveCat}.swift Tests/FrameBorder.swift Tests/RigTests.swift -o "$tmp/rig"
 run_native rig
 xcrun swiftc "${opts[@]}" Sources/CursorSense.swift Tests/CursorTests.swift -o "$tmp/cursors"
 run_native cursors
@@ -59,7 +59,7 @@ xcrun swiftc "${opts[@]}" Sources/{Motion,ScreenCrossing,RelayLink,RelayRoute,Re
 "$tmp/model"
 xcrun swiftc "${opts[@]}" Sources/{Motion,ScreenCrossing,RelayRoute}.swift Tests/ScreenCrossingTests.swift -o "$tmp/crossings"
 "$tmp/crossings"
-xcrun swiftc "${opts[@]}" Sources/{Motion,SpriteBank,KittenGPU,LiveCat}.swift Tests/EdgeRigTests.swift -o "$tmp/edge-rig"
+xcrun swiftc "${opts[@]}" Sources/{Motion,SpriteBank,KittenGPU,LiveCat}.swift Tests/FrameBorder.swift Tests/EdgeRigTests.swift -o "$tmp/edge-rig"
 run_native edge-rig
 if [[ -n "$skipped" ]]; then
     echo "Native suites skipped:$skipped. Run ./test.sh on a Mac with a GUI session and Metal for full coverage."

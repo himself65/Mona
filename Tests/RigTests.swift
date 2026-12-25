@@ -15,7 +15,7 @@ import Metal
         let gpu = try KittenGPU(source:source)
         let side=96
         var pixels = [UInt8](repeating:0,count:side*side*4)
-        let edge=(0..<side).flatMap { [$0,side*side-1-$0,$0*side,side-1+$0*side] }
+        let edge = frameBorder(side: side)
         var count=0, bad=0
         for pose in Pose.allCases {
             for dir in 0..<8 {

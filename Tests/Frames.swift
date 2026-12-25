@@ -8,7 +8,7 @@ import AppKit
         let context = CGContext(data:nil,width:256,height:256,bitsPerComponent:8,bytesPerRow:1024,
                                 space:CGColorSpaceCreateDeviceRGB(),bitmapInfo:CGImageAlphaInfo.premultipliedLast.rawValue)!
         let bytes=context.data!.assumingMemoryBound(to:UInt8.self)
-        let edge=(0..<256).flatMap { [$0,65535-$0,$0*256,255+$0*256] }
+        let edge = frameBorder(side: 256)
         for pose in Pose.allCases {
             for view in 0...(pose.directional ? 8 : 0) {
                 for i in 0..<pose.clip.frames {
