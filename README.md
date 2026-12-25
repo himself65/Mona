@@ -1,12 +1,10 @@
 # Mona
 
-Mona is a little desktop cat for macOS. She chases your cursor, pounces when you click, and settles beside you while you work.
+Mona is a little desktop cat for macOS. She chases your cursor, leans into a gentle scratch and walks away when she’s had enough. Give her a little space and she may come back on her own.
 
-[![Mona follows the cursor, pounces and sits beside a text selection on a simulated Mac desktop.](Docs/Mona.gif)](site/assets/desk.mp4)
+[![Mona enjoys a scratch, flicks her tail, runs off, comes back and takes a treat.](Docs/Mona.gif)](Docs/Mona-5.0.mp4?raw=true)
 
-[Watch the silent demo · 13 seconds](site/assets/desk.mp4)
-
-[Download for Mac](https://github.com/himself65/Mona/releases/latest/download/Mona-macOS.zip) · [Release notes and checksum](https://github.com/himself65/Mona/releases/latest) · [Watch the 42-second film](site/assets/mona.mp4) · [How she moves](Docs/StateMachine.md)
+[Download for Mac](https://github.com/himself65/Mona/releases/latest/download/Mona-macOS.zip) · [Release notes and checksum](https://github.com/himself65/Mona/releases/latest) · [Download the silent 5.0 demo · 40 seconds (MP4)](Docs/Mona-5.0.mp4?raw=true) · [How she moves](Docs/StateMachine.md)
 
 **macOS 14 or later** · Apple silicon and Intel · English and Simplified Chinese
 
@@ -71,7 +69,7 @@ Run `./scripts/package.sh` to build a universal ZIP and checksum under `.build/r
 
 ## Automation
 
-[CI](.github/workflows/ci.yml) tests pull requests and pushes to `main`. Pushing a version tag matching `CFBundleShortVersionString` in [Info.plist](Info.plist), such as `v4.6`, runs the tests and publishes the verified ZIP and SHA-256 checksum to GitHub Releases. The hosted workflow uses an ad hoc signature.
+[CI](.github/workflows/ci.yml) tests pull requests and pushes to `main`. Pushing a version tag matching `CFBundleShortVersionString` in [Info.plist](Info.plist), such as `v5.0`, runs the tests and publishes the verified ZIP and SHA-256 checksum to GitHub Releases. The hosted workflow uses an ad hoc signature.
 
 Open [site/index.html](site/index.html) locally or run `python3 -m http.server 8000 --bind 127.0.0.1 --directory site`. The [Pages workflow](.github/workflows/pages.yml) skips private repositories. On a public repository with GitHub Actions selected as the Pages source, deploy manually or push a site change to `main`.
 
