@@ -72,7 +72,7 @@ import Network
 
     static func run() async throws {
         let fm = FileManager.default
-        let id = "MonaRelayTest." + UUID().uuidString
+        let id = "TeemoRelayTest." + UUID().uuidString
         let root = fm.temporaryDirectory.appendingPathComponent(id,isDirectory:true)
         let left = root.appendingPathComponent("host"), right = root.appendingPathComponent("guest")
         let hostSuite = id + ".host", guestSuite = id + ".guest"

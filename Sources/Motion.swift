@@ -1049,7 +1049,7 @@ struct Motion {
                                     quietPress || reaction?.pose == .dizzy)
         let busy = (userAction || scrollPose != nil) && reaction?.pose != .dizzy
         // The pointer is an input to gesture detection and waking. Its
-        // speed is never used as Mona's own speed or stride clock.
+        // speed is never used as Teemo's own speed or stride clock.
         if !changedScreen && !gap && dt > 0 {
             let rate = (1-exp(-dt/0.045))
             velocity.x += (travel.x/dt-velocity.x)*rate

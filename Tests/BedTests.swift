@@ -94,7 +94,7 @@ import Foundation
             let mask = tick < 3 ? 1 : tick == 7 ? 2 : 0
             let m = trace.step(p,buttons:mask,interest:.link)
             check(trace.status.den == .asleep && m.pose == .sleep && m.pounce < 0 &&
-                  m.interest == .plain && gap(spot,trace.position)<0.1, "ordinary input woke Mona on frame \(i)")
+                  m.interest == .plain && gap(spot,trace.position)<0.1, "ordinary input woke Teemo on frame \(i)")
         }
         check(trace.status.stamina >= min(1,start.status.stamina+0.24), "not recovering in bed")
     }

@@ -10,7 +10,7 @@ enum PointerKind: String, CaseIterable {
 @MainActor
 final class CursorSense {
     private let read: () -> NSCursor?
-    private static let helpKey = "mona.learnedHelpCursor.v1"
+    private static let helpKey = "teemo.learnedHelpCursor.v1"
     private let defaults: UserDefaults
     private var helpSignatures: Set<Data>
     var hasLearnedHelp: Bool { !helpSignatures.isEmpty }
@@ -60,7 +60,7 @@ final class CursorSense {
         if let t = lastPoll, now>=t && now-t < 1.0/15-1e-8 { return lastKind }
         lastPoll = now
         // currentSystem can be nil, and Apple may retire it. NSCursor.current
-        // belongs to Mona and would misreport the pointer in other apps.
+        // belongs to Teemo and would misreport the pointer in other apps.
         lastKind = classify(read())
         return lastKind
     }

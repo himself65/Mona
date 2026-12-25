@@ -12,7 +12,7 @@ import CryptoKit
     private(set) var status = Status.off
     static let maxMessage = 16 * 1024
 
-    private static let service = "_mona-cat._tcp"
+    private static let service = "_teemo-cat._tcp"
     private let loopback: NWEndpoint.Port?
     private var key = Data()
     private var name = ""
@@ -50,10 +50,10 @@ import CryptoKit
         self.key = key
         hosting = host
         // A public, purpose-specific pairing identifier avoids contacting other
-        // Mona installations. It is not used to authenticate the connection.
-        let tag = HMAC<SHA256>.authenticationCode(for: Data("Mona Bonjour v1".utf8),
+        // Teemo installations. It is not used to authenticate the connection.
+        let tag = HMAC<SHA256>.authenticationCode(for: Data("Teemo Bonjour v1".utf8),
                                                    using: SymmetricKey(data:key))
-        name = "Mona-" + tag.prefix(12).map { String(format:"%02x",$0) }.joined()
+        name = "Teemo-" + tag.prefix(12).map { String(format:"%02x",$0) }.joined()
         let clock = DispatchSource.makeTimerSource(queue:.main)
         clock.schedule(deadline:.now()+0.5, repeating:0.5, leeway:.milliseconds(60))
         clock.setEventHandler { [weak self] in MainActor.assumeIsolated { self?.tick() } }
@@ -91,7 +91,7 @@ import CryptoKit
     }
 
     // Use Network.framework's native TLS-PSK handshake, not a certificate
-    // verification exception. Only this PSK suite can carry a Mona frame.
+    // verification exception. Only this PSK suite can carry a Teemo frame.
     static func parameters(key: Data, loopback: Bool) -> NWParameters {
         let tls = NWProtocolTLS.Options()
         let options = tls.securityProtocolOptions
@@ -100,7 +100,7 @@ import CryptoKit
         sec_protocol_options_set_tls_tickets_enabled(options,false)
         sec_protocol_options_set_tls_resumption_enabled(options,false)
         let psk = key.withUnsafeBytes { DispatchData(bytes:$0) }
-        let identity = Data("Mona relay v1".utf8).withUnsafeBytes { DispatchData(bytes:$0) }
+        let identity = Data("Teemo relay v1".utf8).withUnsafeBytes { DispatchData(bytes:$0) }
         sec_protocol_options_add_pre_shared_key(options,psk as __DispatchData,identity as __DispatchData)
         let suite = tls_ciphersuite_t(rawValue:UInt16(TLS_PSK_WITH_AES_128_GCM_SHA256))!
         sec_protocol_options_append_tls_ciphersuite(options,suite)
@@ -150,7 +150,7 @@ import CryptoKit
         }
         let server: NWListener
         do { server = try NWListener(using:params) }
-        catch { retry(); announce(.failed(String(localized: "Mona can’t accept connections yet. Retrying…"))); return }
+        catch { retry(); announce(.failed(String(localized: "Teemo can’t accept connections yet. Retrying…"))); return }
         listener = server
         if loopback == nil { server.service = .init(name:name,type:Self.service,domain:"local.") }
         server.newConnectionHandler = { [weak self,weak server] incoming in
@@ -175,7 +175,7 @@ import CryptoKit
                     self.listener = nil
                     server.cancel()
                     self.retry()
-                    if self.peer == nil { self.announce(.failed(String(localized: "Mona can’t accept connections yet. Retrying…"))) }
+                    if self.peer == nil { self.announce(.failed(String(localized: "Teemo can’t accept connections yet. Retrying…"))) }
                 default: break
                 }
             }
@@ -243,7 +243,7 @@ import CryptoKit
                           sec_protocol_metadata_get_negotiated_tls_protocol_version(tls.securityProtocolMetadata) == .TLSv12,
                           sec_protocol_metadata_get_negotiated_tls_ciphersuite(tls.securityProtocolMetadata).rawValue
                             == UInt16(TLS_PSK_WITH_AES_128_GCM_SHA256) else {
-                        self.drop(c,reason:.failed(String(localized: "Mona couldn’t verify the pairing.")))
+                        self.drop(c,reason:.failed(String(localized: "Teemo couldn’t verify the pairing.")))
                         return
                     }
                     self.ready = true
@@ -291,7 +291,7 @@ import CryptoKit
                     } else if n <= Self.maxMessage && self.status == .linked {
                         next = n
                     } else {
-                        self.drop(c,reason:.failed(String(localized: "Mona couldn’t read the message from the other Mac.")))
+                        self.drop(c,reason:.failed(String(localized: "Teemo couldn’t read the message from the other Mac.")))
                         return
                     }
                 }

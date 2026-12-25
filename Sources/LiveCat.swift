@@ -71,10 +71,10 @@ final class LiveCat {
     var ready:Bool { gpu != nil }
 
     private init() {
-        let local = ProcessInfo.processInfo.environment["MONA_SHADER"].map { URL(fileURLWithPath:$0) }
+        let local = ProcessInfo.processInfo.environment["TEEMO_SHADER"].map { URL(fileURLWithPath:$0) }
         if let url = local ?? Bundle.main.url(forResource:"Cat",withExtension:"metal") {
             do { gpu = try KittenGPU(source:String(contentsOf:url,encoding:.utf8)) }
-            catch { NSLog("Mona will use the frame atlas. %@", error.localizedDescription) }
+            catch { NSLog("Teemo will use the frame atlas. %@", error.localizedDescription) }
         }
     }
 
@@ -101,7 +101,7 @@ final class LiveCat {
                 }
             }
         } catch {
-            NSLog("Mona dropped a GPU frame. %@",error.localizedDescription)
+            NSLog("Teemo dropped a GPU frame. %@",error.localizedDescription)
             SpriteBank.main.draw(m,in:g,rect:rect,showYarn:showYarn)
             return nil
         }
@@ -331,8 +331,10 @@ final class LiveCat {
                 for i in 0..<10 {
                     let angle = Double(i)*Double.pi/5
                     let x = 10.5*cos(angle), y = 10.5*sin(angle)
-                    g.setFillColor(CGColor(gray:0.15,alpha:0.15+0.089*Double(i)))
-                    g.fillEllipse(in:ellipse(x,y,4.8,4.8))
+                    // White dots with a dark edge read on both the mask and the brow.
+                    g.setAlpha(0.15+0.089*Double(i))
+                    g.setFillColor(charcoal); g.fillEllipse(in:ellipse(x,y,6.4,6.4))
+                    g.setFillColor(milk); g.fillEllipse(in:ellipse(x,y,4.4,4.4))
                 }
             }
         case .meow:

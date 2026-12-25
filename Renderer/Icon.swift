@@ -57,7 +57,7 @@ private func run() throws {
     let files = FileManager.default
     let resources = URL(fileURLWithPath: CommandLine.arguments.dropFirst().first ?? "Resources", isDirectory: true)
     let atlas = resources.appendingPathComponent("idle-1.png")
-    let icon = resources.appendingPathComponent("Mona.icns")
+    let icon = resources.appendingPathComponent("Teemo.icns")
     let scratch = files.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".iconset")
     try files.createDirectory(at: scratch, withIntermediateDirectories: true)
     defer { try? files.removeItem(at: scratch) }

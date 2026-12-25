@@ -18,7 +18,7 @@ struct RelayPanel: View {
     var body: some View {
         VStack(spacing:0) {
             HStack(spacing:10) {
-                Text(String(localized: "Mona Across Macs")).font(.system(size:18,weight:.bold))
+                Text(String(localized: "Teemo Across Macs")).font(.system(size:18,weight:.bold))
                 status
                 Spacer()
                 Button { dismiss() } label: {
@@ -29,7 +29,7 @@ struct RelayPanel: View {
                 }.buttonStyle(.plain).keyboardShortcut(.cancelAction)
             }
             EdgePreview().frame(height:105)
-            Text(String(localized: "Connect both Macs to the same local network.\nInstall Mona and turn on Universal Control on both."))
+            Text(String(localized: "Connect both Macs to the same local network.\nInstall Teemo and turn on Universal Control on both."))
                 .font(.system(size:13)).lineSpacing(3)
                 .multilineTextAlignment(.center)
                 .foregroundStyle(graphite2)
@@ -115,10 +115,10 @@ struct RelayPanel: View {
     }
 
     private var detail: String {
-        if !relay.enabled { return String(localized: "Your pairing is saved. Resume to let Mona follow you again.") }
-        if relay.linked { return relay.here ? String(localized: "Mona is on this Mac.") : String(localized: "Mona is on the other Mac.") }
-        if relay.host { return String(localized: "Copy the code, paste it into Mona on the other Mac, then click Join.") }
-        return String(localized: "Turn on Mona Across Macs on the other Mac.")
+        if !relay.enabled { return String(localized: "Your pairing is saved. Resume to let Teemo follow you again.") }
+        if relay.linked { return relay.here ? String(localized: "Teemo is on this Mac.") : String(localized: "Teemo is on the other Mac.") }
+        if relay.host { return String(localized: "Copy the code, paste it into Teemo on the other Mac, then click Join.") }
+        return String(localized: "Turn on Teemo Across Macs on the other Mac.")
     }
 
     private var controls: some View {
@@ -155,7 +155,7 @@ struct RelayPanel: View {
                 Spacer()
                 pill(relay.enabled ? String(localized: "Pause Link"):String(localized: "Resume"),accent:!relay.enabled) { relay.toggle() }
                 if relay.enabled {
-                    pill(String(localized: "Bring Mona Here"),accent:!relay.here) { relay.summon() }
+                    pill(String(localized: "Bring Teemo Here"),accent:!relay.here) { relay.summon() }
                         .disabled(relay.here)
                         .opacity(relay.here ? 0.55:1)
                 }
@@ -166,7 +166,7 @@ struct RelayPanel: View {
     private var note: some View {
         let malformed = !relay.paired && !code.isEmpty && !valid
         let invalid = String(localized: "Enter 32 characters using only digits and the letters A to F.")
-        let fallback = String(localized: "Mona follows you to the Mac you’re using. No screen setup needed.")
+        let fallback = String(localized: "Teemo follows you to the Mac you’re using. No screen setup needed.")
         let message = relay.error ?? (malformed ? invalid:fallback)
         return Text(message)
             .font(.system(size:12)).multilineTextAlignment(.center)

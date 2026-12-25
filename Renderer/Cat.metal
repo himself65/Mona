@@ -695,33 +695,82 @@ float3 shade(float3 p, float3 rd, constant Cat &c) {
                               field(p+eps.yzx,c).d-field(p-eps.yzx,c).d));
     float3 h=headPt(p,c);
     float3 w=h; w.x=abs(w.x);
-    float3 vanilla=float3(1.f,.914f,.753f);
-    float3 honey=float3(.929f,.655f,.373f);
-    float3 cocoa=float3(.41f,.295f,.245f);
-    float3 coat=vanilla;
-    if(f.plume<.012f) {
-        coat=mix(coat,float3(.813f,.682f,.557f),smoothstep(.15f,.88f,f.point));
-        coat=mix(coat,cocoa,smoothstep(.66f,.88f,f.point));
-    }
+    // Seal point with white mittens: dark mask, ears, legs and tail, a brown
+    // saddle that fades down the flanks, and a cream bib.
+    float3 seal=float3(.205f,.145f,.125f);
+    float3 saddle=float3(.455f,.350f,.285f);
+    float3 fawn=float3(.735f,.615f,.495f);
+    float3 cream=float3(.965f,.915f,.825f);
+    float3 white=float3(1.f,.985f,.955f);
 
-    if (f.head<.025f) {
-        float bridge=exp(-sq(w.x/.126f)-sq((h.y-.013f)/.245f));
-        coat=mix(coat,honey,.66f*bridge*smoothstep(.04f,.33f,h.z));
-        // Subtle apricot tipping along the bridge, brows and ears.
-        float brow=length(float2((w.x-.1f-.20f*h.y)/.033f,(h.y-.222f)/.137f));
-        float blush=exp(-sq((w.x-.367f)/(.113f+.034f*c.affect.y))-sq((h.y+.174f)/(.059f+.029f*c.affect.y)));
-        if(h.z>.14f) {
-            coat=mix(coat,honey,.44f*(1.f-smoothstep(.52f,1.3f,brow)));
-            coat=mix(coat,float3(.98f,.564f,.461f),(.56f+.29f*c.affect.y)*blush*smoothstep(.14f,.31f,h.z));
+    // Height around the spine, measured from the rig so it follows every pose.
+    float3 spine=c.shoulder-c.hip;
+    float span=max(.001f,length(spine));
+    float3 fwd=spine/span;
+    float3 r=p-c.hip-fwd*clamp(dot(p-c.hip,fwd),0.f,span);
+    float3 dorsal=normalize(float3(0,1,0)-fwd*fwd.y+float3(0,0,-.0002f));
+    float v=dot(r,dorsal)/.40f;
+    float3 coat=mix(fawn,saddle,smoothstep(-.42f,.38f,v));
+    coat=mix(coat,saddle*.80f,.75f*smoothstep(.50f,.98f,v));
+    coat=mix(coat,cream,1.f-smoothstep(-.92f,-.45f,v));
+    float under=1.f-smoothstep(-.95f,-.62f,v);
+    float reach=dot(p-c.hip,fwd)/span;
+    coat=mix(coat,white,.8f*under*smoothstep(.35f,.75f,reach)*(1.f-smoothstep(.12f,.26f,abs(p.x))));
+    float bib=smoothstep(.10f,.27f,p.z-c.shoulder.z)*(1.f-smoothstep(.20f,.37f,abs(p.x-c.shoulder.x)));
+    coat=mix(coat,cream,bib);
+    coat=mix(coat,white,bib*(1.f-smoothstep(.08f,.20f,abs(p.x-c.shoulder.x))));
+
+    // Leg position runs 0 hip, 1 knee, 2 hock, 3 wrist, 4 toes.
+    // Color only the nearest leg, so crossing legs never tint each other.
+    float near=10.f, along=0.f;
+    bool front=false;
+    for(int i=0;i<4;i++) {
+        bool fore=i<2;
+        float3 at[5]={(fore?c.shoulder:c.hip)+float3(i%2==0?-.198f:.198f,-.018f,0),
+                      c.knee[i],c.hock[i],c.wrist[i],c.foot[i]};
+        float4 from=fore?float4(.195f,.151f,.144f,.127f):float4(.240f,.166f,.144f,.127f);
+        float4 to=fore?float4(.150f,.137f,.126f,.116f):float4(.168f,.137f,.126f,.116f);
+        float best=10.f, sum=0.f, total=0.f;
+        for(int j=0;j<4;j++) {
+            float3 e=at[j+1]-at[j];
+            float k=saturate(dot(p-at[j],e)/(dot(e,e)+.00001f));
+            float d=length(p-at[j]-k*e)-mix(from[j],to[j],k);
+            // Weigh neighboring segments so a bent joint fades without an edge.
+            float w=exp(-max(d,-.2f)/(fore?.030f:.060f));
+            sum+=w*(float(j)+k); total+=w;
+            best=min(best,d);
         }
-        if(h.y>.26f) {
-            coat=mix(coat,honey,.66f*smoothstep(.31f,.77f,h.y));
+        if(best<near) { near=best; along=sum/max(total,1e-6f); front=fore; }
+    }
+    float on=1.f-smoothstep(.040f,.115f,near);
+    float3 leg=front?mix(saddle,seal,smoothstep(.35f,.95f,along)):
+                     mix(mix(fawn,saddle,smoothstep(1.05f,1.50f,along)),seal,smoothstep(1.30f,2.05f,along));
+    leg=mix(leg,white,front?smoothstep(2.62f,2.74f,along):smoothstep(2.08f,2.24f,along));
+    coat=mix(coat,leg,on*(front?smoothstep(.25f,.80f,along):smoothstep(.70f,1.30f,along)));
+    // The tail can pass through a curled paw. Keep the mitten white there.
+    if(f.plume<.012f && !(near<.055f && along>1.85f)) coat=mix(coat,seal,smoothstep(.02f,.26f,f.point));
+
+    float face=1.f-smoothstep(.004f,.050f,f.head);
+    if(face>0.f) {
+        float3 head=mix(fawn,saddle,.55f*smoothstep(.10f,-.30f,h.z));
+        head=mix(head,cream,.72f*exp(-sq(w.x/.17f)-sq((h.y-.47f)/.13f))*smoothstep(-.08f,.14f,h.z));
+        // Mask around the eyes, nose and chin, with a narrow peak on the brow.
+        float mask=length(float2(w.x/.465f,(h.y+.070f)/.355f));
+        float peak=length(float2(w.x/.250f,(h.y-.080f)/.310f));
+        float m=-blend(-(1.f-smoothstep(.74f,1.18f,mask)),-(.92f*(1.f-smoothstep(.45f,1.20f,peak))),.35f);
+        m=saturate(m);
+        m*=smoothstep(.02f,.20f,h.z);
+        head=mix(head,seal,m);
+        head=mix(head,float3(.93f,.56f,.48f),.42f*c.affect.y*(1.f-m)*exp(-sq((w.x-.42f)/.12f)-sq((h.y+.17f)/.09f))*smoothstep(.10f,.28f,h.z));
+        if(h.y>.24f) {
+            head=mix(head,seal,smoothstep(.33f,.47f,h.y+.32f*(w.x-.28f)));
             float inner=abs(w.x-.30f-(h.y-.31f)*.152f)+.345f*(h.y-.36f);
             float fold=earBend(c.earFold,c.earFlick,c.earRub,sign(h.x));
             float facing=h.z+.418f*fold*saturate((h.y-.215f)/.65f);
-            float ear=(1.f-smoothstep(.12f,.142f,inner))*smoothstep(.37f,.426f,h.y)*smoothstep(.015f,.044f,facing);
-            coat=mix(coat,float3(1,.661,.582),ear);
+            float ear=(1.f-smoothstep(.085f,.120f,inner))*smoothstep(.37f,.426f,h.y)*smoothstep(.015f,.044f,facing);
+            head=mix(head,float3(.66f,.47f,.42f),ear);
         }
+        coat=mix(coat,head,face);
     }
     // Restrained value range so the cat still reads at a 48-point cursor scale.
     float light=dot(n,normalize(float3(-.32f,.84f,.43f)));
@@ -730,9 +779,10 @@ float3 shade(float3 p, float3 rd, constant Cat &c) {
     float shadow=.027f*(1.f-light)+.225f*(1.f-ao)+.047f*pow(rim,3.f);
     if(f.feet<.13f && p.y<.32f) {
         float shade=(1.f-smoothstep(.06f,.26f,p.y))*(1.f-smoothstep(.025f,.115f,f.feet));
-        coat=mix(coat,float3(.781f,.643f,.512f),shade*.52f);
+        coat=mix(coat,float3(.78f,.70f,.62f),shade*.34f);
     }
-    float3 rgb=coat*(1.f-float3(.74f,.94f,1.06f)*shadow)+float3(.016f,.029f,.051f)*max(0.f,light);
+    float3 rgb=coat*(1.f-float3(.74f,.94f,1.06f)*shadow)+float3(.016f,.029f,.051f)*max(0.f,light)
+        +float3(.115f,.092f,.080f)*(1.f-dot(coat,float3(.3f,.6f,.1f)))*(.75f*saturate(light)+.45f*pow(rim,2.f));
     if (f.head<.014f && h.z>.12f && (c.pose!=Groom || f.feet>.015f)) {
         float2 uv=float2(w.x-.247f,h.y+.041f);
         float2 pupil=uv*float2(1.055f,1.f);
@@ -753,14 +803,17 @@ float3 shade(float3 p, float3 rd, constant Cat &c) {
         } else {
             // Close the lids continuously during a deliberate slow blink.
             float closed=c.affect.x>0.f?smoothstep(.51f,.89f,c.blink):step(.73f,c.blink);
-            float3 lids=mix(rgb,ink,1.f-smoothstep(.018f,.032f,arc));
-            float3 eye=mix(ink,ring,smoothstep(.107f,.12f,d));
+            float3 lids=mix(rgb,float3(.80f,.67f,.54f),1.f-smoothstep(.016f,.030f,arc));
+            // Blue iris, lighter towards the lower rim, with a dark lash line.
+            float3 iris=mix(float3(.25f,.46f,.72f),float3(.55f,.77f,.93f),smoothstep(.07f,-.10f,uv.y));
+            float3 eye=mix(ink*.6f,iris,smoothstep(.066f,.078f,d));
+            eye=mix(eye,ink*.7f,smoothstep(.134f,.148f,d));
             eye=mix(eye,float3(1,.97,.90),1.f-smoothstep(.012f,.025f,length(uv-float2(sign(h.x)*.032f,.043f))));
             rgb=mix(mix(rgb,eye,1.f-smoothstep(.144f,.158f,d)),lids,closed);
         }
         float2 snout=float2(w.x,h.y+.139f);
         float nose=length(snout*float2(.84f,1.20f));
-        rgb=mix(rgb,float3(.746f,.347f,.328f),1.f-smoothstep(.025f,.037f,nose));
+        rgb=mix(rgb,float3(.075f,.052f,.052f),1.f-smoothstep(.028f,.040f,nose));
         if(c.voice>.06f) {
             float2 mouth=snout+float2(0,.042f+.081f*c.voice);
             float m=length(mouth*float2(1.08f,1.f/c.voice));
@@ -769,7 +822,7 @@ float3 shade(float3 p, float3 rd, constant Cat &c) {
             if(mouth.y>.008f && m<.093f) rgb=mix(rgb,ring,1.f-smoothstep(-.005f,.007f,tooth));
         } else {
             float lip=length(float2(snout.x-.046f,snout.y+.025f));
-            if(snout.y<-.034f && snout.x<.095f) rgb=mix(rgb,cocoa,.81f*(1.f-smoothstep(.003f,.014f,abs(lip-.044f))));
+            if(snout.y<-.034f && snout.x<.095f) rgb=mix(rgb,float3(.075f,.052f,.052f),.81f*(1.f-smoothstep(.003f,.014f,abs(lip-.044f))));
         }
     }
     // A lifted paw turns the sole outward. Four small warm pads stay

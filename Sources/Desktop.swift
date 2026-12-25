@@ -300,7 +300,7 @@ final class Desktop {
             sprite.artwork = viewport?.artwork
             let offset = viewport?.artwork.origin ?? .zero
             // The old Mac retains a parked pointer at the seam while the
-            // real pointer is already elsewhere. Don't punch a hole in Mona.
+            // real pointer is already elsewhere. Don't punch a hole in Teemo.
             let departed = (flight?.moment.edgeLeap ?? 0) < 0 && transfer.door != nil
             sprite.cursor = departed ? CGPoint(x:-1000,y:-1000) :
                 CGPoint(x:mouse.x-next.minX-offset.x,y:next.maxY-mouse.y-offset.y)
@@ -319,7 +319,7 @@ final class Desktop {
 }
 
 @MainActor
-final class MonaApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
+final class TeemoApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
     var pet: Companion!
     var desktop: Desktop!
     var status: NSStatusItem!
@@ -332,7 +332,7 @@ final class MonaApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
     func applicationDidFinishLaunching(_ notice:Notification) {
         if let directory = testDirectory {
-            pet = Companion(defaults:UserDefaults(suiteName:"Mona.SelfTest." + UUID().uuidString)!,
+            pet = Companion(defaults:UserDefaults(suiteName:"Teemo.SelfTest." + UUID().uuidString)!,
                             folder:URL(fileURLWithPath:directory).appendingPathComponent("CheckData"))
         } else { pet = Companion() }
         desktop = Desktop(pet)
@@ -340,7 +340,7 @@ final class MonaApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
                           styleMask:[.titled,.closable,.miniaturizable,.fullSizeContentView],
                           backing:.buffered,defer:false)
         studio.isReleasedWhenClosed = false
-        studio.title = "Mona"
+        studio.title = "Teemo"
         studio.titleVisibility = .hidden
         studio.titlebarAppearsTransparent = true
         studio.isMovableByWindowBackground = false
@@ -380,15 +380,15 @@ final class MonaApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
         status = NSStatusBar.system.statusItem(withLength:NSStatusItem.squareLength)
         if let button = status.button {
             button.image = MenuIcon.image()
-            button.toolTip = String(localized: "Mona Settings")
+            button.toolTip = String(localized: "Teemo Settings")
         }
         status.menu = menu; menu.delegate = self
         menuNeedsUpdate(menu)
         let main = NSMenu()
-        let application = main.addItem(withTitle:"Mona",action:nil,keyEquivalent:"")
+        let application = main.addItem(withTitle:"Teemo",action:nil,keyEquivalent:"")
         let appMenu = NSMenu()
         appMenu.addItem(withTitle:String(localized: "Close Window"),action:#selector(NSWindow.performClose(_:)),keyEquivalent:"w")
-        appMenu.addItem(withTitle:String(localized: "Quit Mona"),action:#selector(NSApplication.terminate(_:)),keyEquivalent:"q")
+        appMenu.addItem(withTitle:String(localized: "Quit Teemo"),action:#selector(NSApplication.terminate(_:)),keyEquivalent:"q")
         main.setSubmenu(appMenu,for:application)
         let edit = main.addItem(withTitle:String(localized: "Edit"),action:nil,keyEquivalent:"")
         let editMenu = NSMenu(title:String(localized: "Edit"))
@@ -408,10 +408,10 @@ final class MonaApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
         item(String(format: NSLocalizedString("Play with %@…", comment: ""), pet.displayName),#selector(showStudio))
         item(String(localized: "Practice Tricks…"),#selector(tricks))
         item(String(localized: "Pointer Reactions…"),#selector(interactions))
-        item(String(localized: "Mona Across Macs…"),#selector(pair))
+        item(String(localized: "Teemo Across Macs…"),#selector(pair))
         item(String(localized: "Settings…"),#selector(settings),",")
         if pet.enabled && !pet.relay.here {
-            item(String(localized: "Bring Mona Here"),#selector(summon))
+            item(String(localized: "Bring Teemo Here"),#selector(summon))
         } else if pet.enabled {
             let label = pet.resting ? String(format: NSLocalizedString("Wake %@", comment: ""), pet.displayName) : String(localized: "Go to Bed")
             item(String(format: NSLocalizedString("%@  ·  %ld%% energy", comment: ""), label, pet.energy),#selector(toggleBed))
@@ -423,7 +423,7 @@ final class MonaApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
             item(String(localized: "Groom"),#selector(groom))
         }
         menu.addItem(.separator())
-        item(String(localized: "Quit Mona"),#selector(quit),"q")
+        item(String(localized: "Quit Teemo"),#selector(quit),"q")
     }
     @objc func tricks() {
         showStudio()

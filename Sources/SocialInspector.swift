@@ -71,7 +71,7 @@ private extension TouchZone {
 /// launch argument reveals the underlying drives and timers.
 struct SocialInspector: View {
     static let enabled = CommandLine.arguments.contains("--inspect-mood")
-    static let pettingTip = String(localized: "Stroke her head with the pointer. Pause if her tail flicks.")
+    static let pettingTip = String(localized: "Stroke Teemo’s head with the pointer. Pause if the tail flicks.")
     let status: SocialStatus
 
     private func seconds(_ value: Double) -> String {

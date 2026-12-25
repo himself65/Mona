@@ -28,7 +28,7 @@ import Security
             paired = true
             host = defaults.bool(forKey:"relayHost")
             enabled = defaults.bool(forKey:"relayEnabled")
-            statusText = enabled ? String(localized: "Waiting for Mona to start") : String(localized: "Paused")
+            statusText = enabled ? String(localized: "Waiting for Teemo to start") : String(localized: "Paused")
         }
         self.link.statusChanged = { [weak self] status in self?.state(status) }
         self.link.received = { [weak self] data in
@@ -44,7 +44,7 @@ import Security
             if !linked { route.connect(host:host); here = host }
             linked = true; error = nil; statusText = String(localized: "Connected")
             return
-        case .off: statusText = !paired ? String(localized: "Not paired") : enabled ? String(localized: "Waiting for Mona to start") : String(localized: "Paused")
+        case .off: statusText = !paired ? String(localized: "Not paired") : enabled ? String(localized: "Waiting for Teemo to start") : String(localized: "Paused")
         case .waiting:
             statusText = host ? String(localized: "Waiting for the other Mac") : String(localized: "Looking for the other Mac")
         case .failed(let message):
@@ -72,7 +72,7 @@ import Security
         guard !paired else { return }
         var bytes = [UInt8](repeating:0,count:16)
         guard SecRandomCopyBytes(kSecRandomDefault,bytes.count,&bytes) == errSecSuccess else {
-            error = String(localized: "Mona couldn’t create a pairing code. Try again."); return
+            error = String(localized: "Teemo couldn’t create a pairing code. Try again."); return
         }
         store(Data(bytes),asHost:true)
     }
@@ -98,13 +98,13 @@ import Security
                                         attributes:[.posixPermissions:0o700])
             guard !manager.fileExists(atPath:file.path),
                   manager.createFile(atPath:file.path,contents:data,attributes:[.posixPermissions:0o600])
-            else { error = String(localized: "Mona couldn’t save the pairing. Reopen Mona and try again."); return }
+            else { error = String(localized: "Teemo couldn’t save the pairing. Reopen Teemo and try again."); return }
             key = data; paired = true; host = asHost; enabled = true
             defaults.set(host,forKey:"relayHost")
             defaults.set(enabled,forKey:"relayEnabled")
             error = nil
             refresh()
-        } catch { self.error = String(localized: "Mona couldn’t save the pairing. Check file permissions on this Mac.") }
+        } catch { self.error = String(localized: "Teemo couldn’t save the pairing. Check file permissions on this Mac.") }
     }
 
     func copyCode() {
@@ -112,7 +112,7 @@ import Security
         let pasteboard = NSPasteboard.general
         pasteboard.clearContents()
         let value = key.map { String(format:"%02X",$0) }.joined()
-        error = pasteboard.setString(value,forType:.string) ? nil : String(localized: "Mona couldn’t copy the code. Try again.")
+        error = pasteboard.setString(value,forType:.string) ? nil : String(localized: "Teemo couldn’t copy the code. Try again.")
     }
     func toggle() {
         guard paired else { return }
@@ -124,7 +124,7 @@ import Security
     func forget() {
         if FileManager.default.fileExists(atPath:file.path) {
             do { try FileManager.default.removeItem(at:file) }
-            catch { self.error = String(localized: "Mona couldn’t remove the pairing on this Mac."); return }
+            catch { self.error = String(localized: "Teemo couldn’t remove the pairing on this Mac."); return }
         }
         enabled = false; paired = false; host = false; key = nil; error = nil
         defaults.removeObject(forKey:"relayHost")

@@ -73,7 +73,7 @@ enum ElementReader {
         let p = axPoint(mouse, primaryTop: top)
         guard top > 0, Float(p.x).isFinite, Float(p.y).isFinite else { return ElementHint() }
         let system = AXUIElementCreateSystemWide()
-        // Limit IPC within Mona only. Restore the process default after the
+        // Limit IPC within Teemo only. Restore the process default after the
         // hit test and batch read. No target application settings are changed.
         guard AXUIElementSetMessagingTimeout(system, 0.045) == .success else { return ElementHint() }
         defer { AXUIElementSetMessagingTimeout(system, 0) }
@@ -91,7 +91,7 @@ enum ElementReader {
 /// A frame never waits for another process. Keep at most one request in flight
 /// and retain only a short-lived semantic hint, never an AX element.
 @MainActor final class ElementSense {
-    private let worker = DispatchQueue(label: "com.himself65.mona.hit-test", qos: .utility)
+    private let worker = DispatchQueue(label: "com.balbalnom.teemo.hit-test", qos: .utility)
     private let access: @Sendable () -> Bool
     private let read: @Sendable (CGPoint) -> ElementHint
     private var pending = false

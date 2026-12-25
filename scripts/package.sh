@@ -1,22 +1,22 @@
 #!/bin/bash
 # Usage: ./scripts/package.sh [output-directory]
 # Set BOTH environment variables to submit a Developer ID build to Apple:
-# MONA_SIGN_IDENTITY (Developer ID Application name or certificate hash)
-# MONA_NOTARY_PROFILE (existing notarytool keychain profile name).
+# TEEMO_SIGN_IDENTITY (Developer ID Application name or certificate hash)
+# TEEMO_NOTARY_PROFILE (existing notarytool keychain profile name).
 set -euo pipefail
 unset CDPATH
-fail() { echo "Mona package: $*" >&2; exit 1; }
+fail() { echo "Teemo package: $*" >&2; exit 1; }
 [[ $# -le 1 ]] || fail 'usage: ./scripts/package.sh [output-directory]'
 root="$(cd "$(dirname "$0")/.." && pwd -P)"
 out="${1:-$root/.build/release}"
 [[ "$out" == /* ]] || out="$PWD/$out"
-identity="${MONA_SIGN_IDENTITY:-}"
-profile="${MONA_NOTARY_PROFILE:-}"
-archive=Mona-macOS.zip
+identity="${TEEMO_SIGN_IDENTITY:-}"
+profile="${TEEMO_NOTARY_PROFILE:-}"
+archive=Teemo-macOS.zip
 
 if [[ -n "$identity" || -n "$profile" ]]; then
     [[ -n "$identity" && -n "$profile" ]] ||
-        fail 'Set MONA_SIGN_IDENTITY and MONA_NOTARY_PROFILE together, or leave both unset.'
+        fail 'Set TEEMO_SIGN_IDENTITY and TEEMO_NOTARY_PROFILE together, or leave both unset.'
     [[ "$identity" == 'Developer ID Application: '?* || "$identity" =~ ^[[:xdigit:]]{40}$ ]] ||
         fail 'Use a Developer ID Application identity or its 40-digit certificate hash.'
     /usr/bin/xcrun --find notarytool >/dev/null || fail 'notarytool is required for Apple notarization.'
@@ -36,11 +36,11 @@ stage="$(mktemp -d)"
 trap 'rm -rf "$stage"' EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
-app="$stage/Mona.app"
-MONA_UNIVERSAL=1 "$root/build.sh" "$app"
+app="$stage/Teemo.app"
+TEEMO_UNIVERSAL=1 "$root/build.sh" "$app"
 version="$(/usr/bin/plutil -extract CFBundleShortVersionString raw -o - "$app/Contents/Info.plist")"
 minimum="$(/usr/bin/plutil -extract LSMinimumSystemVersion raw -o - "$app/Contents/Info.plist")"
-echo "Mona $version • macOS $minimum+ • arm64 + x86_64"
+echo "Teemo $version • macOS $minimum+ • arm64 + x86_64"
 
 make_zip() {
     /usr/bin/ditto -c -k --keepParent --norsrc --noextattr --noacl "$app" "$1"
@@ -48,7 +48,7 @@ make_zip() {
 verify_app() {
     local arch
     for arch in arm64 x86_64; do
-        /usr/bin/xcrun lipo "$1/Contents/MacOS/Mona" -verify_arch "$arch" || fail "Missing $arch"
+        /usr/bin/xcrun lipo "$1/Contents/MacOS/Teemo" -verify_arch "$arch" || fail "Missing $arch"
     done
     /usr/bin/codesign --verify --strict --all-architectures "$1"
 }
@@ -76,9 +76,9 @@ fi
 # Rebuild from the stapled app, then check the exact bytes users will unpack.
 make_zip "$stage/$archive"
 /usr/bin/ditto -x -k "$stage/$archive" "$stage/check"
-verify_app "$stage/check/Mona.app"
+verify_app "$stage/check/Teemo.app"
 if [[ -n "$identity" ]]; then
-    /usr/bin/xcrun stapler validate "$stage/check/Mona.app" ||
+    /usr/bin/xcrun stapler validate "$stage/check/Teemo.app" ||
         fail 'The packaged application is missing its valid notarization ticket.'
 fi
 (

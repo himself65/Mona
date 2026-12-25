@@ -71,7 +71,7 @@ import Metal
             }
         }
         print("Edge leap: \(count) frames at 16 headings, clear edges, planted paws, smooth idle")
-        setenv("MONA_SHADER",path.path,1)
+        setenv("TEEMO_SHADER",path.path,1)
         precondition(LiveCat.shared.ready)
         // Translate the whole drawing box as the desktop does. The diffuse
         // shadow must stay at y=198+64, outside the raised 256-point box.

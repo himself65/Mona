@@ -89,7 +89,7 @@ struct RelayRoute {
             if summonRequested || moved {
                 let edge = lastEdge.flatMap { now-$0.time<0.85 ? $0.edge:nil }
                 output.send = try? JSONEncoder().encode(Message.request(epoch:epoch,edge:edge,manual:summonRequested))
-                // Save this locally. While Mona runs to the seam the pointer
+                // Save this locally. While Teemo runs to the seam the pointer
                 // may have moved all the way across the receiving display.
                 if now-lastRequest>0.9 || summonRequested { requestPoint = entryPoint ?? mouse }
                 lastRequest = now

@@ -68,8 +68,8 @@ import AppKit
         button.contentView = pillow
         pillow.setAccessibilityElement(true)
         pillow.setAccessibilityRole(.button)
-        pillow.setAccessibilityLabel(String(localized: "Wake Mona in her bed"))
-        pillow.toolTip = String(localized: "Click to wake Mona")
+        pillow.setAccessibilityLabel(String(localized: "Wake Teemo in bed"))
+        pillow.toolTip = String(localized: "Click to wake Teemo")
         pillow.action = wake
     }
 

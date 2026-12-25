@@ -1,18 +1,14 @@
-# Mona
+# Teemo
 
-Mona is a little desktop cat for macOS. She chases your cursor, leans into a gentle scratch and walks away when she’s had enough. Give her a little space and she may come back on her own.
-
-[![Mona enjoys a scratch, flicks her tail, runs off, comes back and takes a treat.](Docs/Mona.gif)](Docs/Mona-5.0.mp4?raw=true)
-
-[Download for Mac](https://github.com/himself65/Mona/releases/latest/download/Mona-macOS.zip) · [Release notes and checksum](https://github.com/himself65/Mona/releases/latest) · [Download the silent 5.0 demo · 40 seconds (MP4)](Docs/Mona-5.0.mp4?raw=true) · [How she moves](Docs/StateMachine.md)
+Teemo is a little desktop cat for macOS, a seal point with blue eyes and white mittens. It is a personal version of [Mona](https://github.com/himself65/Mona) by **himself65** with a new coat, icon and name. Movement, tricks and petting work as they do in Mona.
 
 **macOS 14 or later** · Apple silicon and Intel · English and Simplified Chinese
 
 ## Install
 
-Unzip `Mona-macOS.zip`, move `Mona.app` to Applications and open it. Close the window to keep Mona on the desktop. Click the cat face in the menu bar to bring the window back.
+There is no download. [Build from source](#build), then move `Teemo.app` to Applications. Close the window to keep Teemo on the desktop. Click the cat face in the menu bar to bring the window back.
 
-The download is ad hoc signed and has no Apple notarization. macOS may block the first launch. You can [build from source](#build) with Xcode. To check the downloaded ZIP, save `SHA256SUMS` beside it and run `shasum -a 256 -c SHA256SUMS` in that folder.
+> The guide below comes from Mona and still uses that name. The website in `site` and the videos in `Docs` also show Mona.
 
 ## Play
 
@@ -59,13 +55,13 @@ Use a Mac with Xcode and its command line tools. From the repository root, run
 
 ```sh
 ./test.sh
-./build.sh "$PWD/.build/Mona.app"
-open .build/Mona.app
+./build.sh "$PWD/.build/Teemo.app"
+open .build/Teemo.app
 ```
 
 The default build targets the host architecture. The [Metal renderer](Renderer/Cat.metal) animates the rig in real time. The bundled sprite sheets provide a fallback when Metal is unavailable. The test script reports any missing graphics or display coverage.
 
-Run `./scripts/package.sh` to build a universal ZIP and checksum under `.build/release`. The script checks both architectures and verifies the extracted app signature. To sign and notarize a local release, set both `MONA_SIGN_IDENTITY` and `MONA_NOTARY_PROFILE` to an existing Developer ID Application identity and a configured notarytool keychain profile.
+Run `./scripts/package.sh` to build a universal ZIP and checksum under `.build/release`. The script checks both architectures and verifies the extracted app signature. To sign and notarize a local release, set both `TEEMO_SIGN_IDENTITY` and `TEEMO_NOTARY_PROFILE` to an existing Developer ID Application identity and a configured notarytool keychain profile.
 
 ## Automation
 
@@ -74,6 +70,8 @@ Run `./scripts/package.sh` to build a universal ZIP and checksum under `.build/r
 Open [site/index.html](site/index.html) locally or run `python3 -m http.server 8000 --bind 127.0.0.1 --directory site`. The [Pages workflow](.github/workflows/pages.yml) skips private repositories. On a public repository with GitHub Actions selected as the Pages source, deploy manually or push a site change to `main`.
 
 ## Credits
+
+Teemo is based on [Mona](https://github.com/himself65/Mona) by **himself65**, who made the character rig, renderer and behavior.
 
 Mona is an independent hobby project inspired by [Cat cursor](https://cat-cursor-xi.vercel.app/#sheet) by **Bitan Paul ([@bitan_builds](https://x.com/bitan_builds/status/2136065279038029899))**. The original animation sheet informed the gestures. Mona’s character, renderer and behavior are implemented separately.
 

@@ -90,7 +90,7 @@ import Foundation
         for _ in 0..<12 { trace.step(.help) }
         check(trace.step(.help).interest == .help, "return did not rearm")
 
-        // Motion below the first footstep still changes where Mona looks.
+        // Motion below the first footstep still changes where Teemo looks.
         var eyes = Trace()
         for _ in 0..<85 { eyes.step(.plain) }
         let before = eyes.step(.plain)

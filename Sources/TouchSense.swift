@@ -80,7 +80,7 @@ struct TouchLandmarks {
 }
 
 /// Use the pointer's path in screen space for intent. Body motion and the
-/// movement of the animated landmarks can change the zone but cannot pet Mona.
+/// movement of the animated landmarks can change the zone but cannot pet Teemo.
 struct TouchSense {
     private struct Sample {
         let point: Point

@@ -112,7 +112,7 @@ import AppKit
             check(reader.hasLearnedHelp && reader.sample(now:0) == .help,"cross-process help")
             return
         }
-        let suite = "com.himself65.mona.CursorTests." + UUID().uuidString
+        let suite = "com.balbalnom.teemo.CursorTests." + UUID().uuidString
         let defaults = UserDefaults(suiteName:suite)!
         defer { defaults.removePersistentDomain(forName:suite) }
         var current: NSCursor?

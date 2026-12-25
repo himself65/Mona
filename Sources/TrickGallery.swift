@@ -49,7 +49,7 @@ private struct Lesson: Identifiable {
         if let demo { return String(format: NSLocalizedString("Demo · %@", comment: ""), demo.id.title) }
         if action != .none { return String(format: NSLocalizedString("Nice! %@", comment: ""), action.title) }
         if readyToRelease { return String(localized: "Release the left button") }
-        if !inputs.isEmpty { return String(localized: "Mona is watching") }
+        if !inputs.isEmpty { return String(localized: "Teemo is watching") }
         if learned.count == Lesson.all.count { return String(localized: "You learned all seven tricks!") }
         return String(localized: "Click here to practice")
     }
@@ -58,7 +58,7 @@ private struct Lesson: Identifiable {
         if let next = Lesson.all.first(where: { !learned.contains($0.id) }) {
             return String(format: NSLocalizedString("Try this · %@", comment: ""), next.instruction)
         }
-        return String(localized: "Try again and see how Mona reacts")
+        return String(localized: "Try again and see how Teemo reacts")
     }
 }
 
@@ -85,7 +85,7 @@ private struct PracticeSurface: NSViewRepresentable {
             super.init(frame:.zero)
             setAccessibilityElement(true)
             setAccessibilityRole(.group)
-            setAccessibilityLabel(String(localized: "Practice tricks with Mona"))
+            setAccessibilityLabel(String(localized: "Practice tricks with Teemo"))
             setAccessibilityHelp(String(localized: "Click the left or right mouse button here, or hold both together."))
         }
         required init?(coder:NSCoder) { nil }

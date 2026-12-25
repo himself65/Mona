@@ -27,7 +27,7 @@ struct EdgePreview: View {
                     .contentShape(Capsule())
             }
             .buttonStyle(.plain)
-            .accessibilityLabel(String(localized: "Preview Mona jumping between screens"))
+            .accessibilityLabel(String(localized: "Preview Teemo jumping between screens"))
             .help(String(localized: "Preview a jump without pairing"))
             .disabled(started != nil)
         }

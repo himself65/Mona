@@ -22,12 +22,13 @@ import Metal
             else { fatalError("No expression image") }
             precondition(!border.contains { bytes[4*$0+3] > 16 }, "Clipped \(pose) at \(yaw): \(expression)")
             precondition(joints.allSatisfy { $0.x.isFinite && $0.y.isFinite && $0.z.isFinite })
-            let dark = stride(from:0,to:side*side*4,by:4).filter { bytes[$0+3] > 200 && bytes[$0] < 85 }
-            return (joints,dark.count)
+            // Count blue iris pixels. The dark mask rules out a plain brightness check.
+            let iris = stride(from:0,to:side*side*4,by:4).filter { bytes[$0+3] > 200 && Int(bytes[$0+2]) > Int(bytes[$0]) + 45 }
+            return (joints,iris.count)
         }
         let (neutral,open) = try sample(.init())
         let (closed,blink) = try sample(.init(face:Vec(1,0,0,0)))
-        precondition(closed == neutral && blink < open / 2)
+        precondition(open > 20 && closed == neutral && blink < open / 2)
         let nuzzle = Expression(face:Vec(0.86,0.63,0.87,1),body:Vec(0,0,0.45,0.64),detail:Vec(0.2,0,0,0))
         let upset = Expression(body:Vec(0.78,0,0,-1),detail:Vec(-0.53,1,-0.6,0))
         let rub = try sample(nuzzle).0

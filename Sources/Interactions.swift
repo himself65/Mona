@@ -9,7 +9,7 @@ private enum ChaseExample: CaseIterable {
     var title: String { self == .search ? String(localized: "Search") : String(localized: "Leap") }
 
     var caption:String {
-        self == .search ? String(localized: "Slip behind Mona and she looks for you.") : String(localized: "Click far away and Mona leaps toward you.")
+        self == .search ? String(localized: "Slip behind Teemo to start a search.") : String(localized: "Click far away and Teemo leaps toward you.")
     }
 }
 
@@ -155,15 +155,15 @@ private struct Example: Identifiable {
     }
 
     static let items = [
-        Example(.text,String(localized: "Text"),"text.cursor",String(localized: "Mona sits and watches the text.")),
-        Example(.link,String(localized: "Link"),"link",String(localized: "Mona leans in for a sniff.")),
-        Example(.help,String(localized: "Help"),"questionmark.circle",String(localized: "Mona tilts her head in puzzlement.")),
-        Example(.close,String(localized: "Close"),"xmark",String(localized: "Mona backs away from the red button."),Color(red:1,green:0.36,blue:0.34)),
-        Example(.minimize,String(localized: "Minimize"),"minus",String(localized: "Mona lies down as the window shrinks."),Color(red:1,green:0.73,blue:0.13)),
-        Example(.zoom,String(localized: "Zoom"),"plus",String(localized: "Mona reaches for the green button."),Color(red:0.17,green:0.77,blue:0.25)),
-        Example(.menu,String(localized: "Menu"),"menubar.rectangle",String(localized: "Mona looks up at the menu.")),
-        Example(.dock,"Dock","dock.rectangle",String(localized: "Mona taps the icon with a paw.")),
-        Example(.app,String(localized: "Apps"),"macwindow.on.rectangle",String(localized: "Mona looks around when you switch apps."))
+        Example(.text,String(localized: "Text"),"text.cursor",String(localized: "Teemo sits and watches the text.")),
+        Example(.link,String(localized: "Link"),"link",String(localized: "Teemo leans in for a sniff.")),
+        Example(.help,String(localized: "Help"),"questionmark.circle",String(localized: "Teemo gives a puzzled head tilt.")),
+        Example(.close,String(localized: "Close"),"xmark",String(localized: "Teemo backs away from the red button."),Color(red:1,green:0.36,blue:0.34)),
+        Example(.minimize,String(localized: "Minimize"),"minus",String(localized: "Teemo lies down as the window shrinks."),Color(red:1,green:0.73,blue:0.13)),
+        Example(.zoom,String(localized: "Zoom"),"plus",String(localized: "Teemo reaches for the green button."),Color(red:0.17,green:0.77,blue:0.25)),
+        Example(.menu,String(localized: "Menu"),"menubar.rectangle",String(localized: "Teemo looks up at the menu.")),
+        Example(.dock,"Dock","dock.rectangle",String(localized: "Teemo taps the icon with a paw.")),
+        Example(.app,String(localized: "Apps"),"macwindow.on.rectangle",String(localized: "Teemo looks around when you switch apps."))
     ]
 }
 
@@ -271,7 +271,7 @@ struct Interactions: View {
     private var cursorOptions: some View {
         VStack(alignment:.leading,spacing:0) {
             option(String(localized: "Pointer and app changes"),isOn:$pet.cursorReactions)
-            detail(String(localized: "Mona watches text, sniffs links, and looks around when you switch apps."))
+            detail(String(localized: "Teemo watches text, sniffs links, and looks around when you switch apps."))
                 .padding(.top,7)
             Divider().padding(.vertical,16)
             HStack {
@@ -306,10 +306,10 @@ struct Interactions: View {
     }
 
     private var helpMessage: String {
-        if !pet.cursorReactions { return String(localized: "Turn on pointer reactions to teach Mona the help pointer.") }
+        if !pet.cursorReactions { return String(localized: "Turn on pointer reactions to teach Teemo the help pointer.") }
         if countdown>0 { return String(localized: "Keep the question mark visible until the timer ends.") }
         if failed { return String(localized: "No new pointer detected. Try again when you see the question mark.") }
-        if learned { return String(localized: "Mona recognizes this pointer by its signature. No image is saved.") }
+        if learned { return String(localized: "Teemo recognizes this pointer by its signature. No image is saved.") }
         return String(localized: "Click Start Learning. Within 5 seconds, find a question mark pointer and hold it still.")
     }
 
@@ -345,7 +345,7 @@ struct Interactions: View {
                     trusted = AXIsProcessTrustedWithOptions([prompt:true] as CFDictionary)
                 }
             }))
-            detail(String(localized: "Mona reacts to window buttons, menus, and Dock icons. She reads control types and positions only and never clicks for you."))
+            detail(String(localized: "Teemo reacts to window buttons, menus, and Dock icons. Teemo reads control types and positions only and never clicks for you."))
                 .padding(.top,8)
             Divider().padding(.vertical,15)
             HStack {

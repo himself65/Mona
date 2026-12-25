@@ -63,7 +63,7 @@ import Foundation
                                 expect(abs(m.turnPhase-expected)<1e-8,info)
                                 locked = true
                                 confused = confused || m.confusion>0.26
-                                // Large or very fast circles leave Mona behind. She
+                                // Large or very fast circles leave the cat behind. It
                                 // pivots within reach, with no jump to the fitted centre.
                                 expect(hypot(s.velocity.x,s.velocity.y) <= Motion.maxSpeed(for:trace.size)+1e-6,info)
                                 if t-s.enteredAt > 0.75 {
@@ -369,7 +369,7 @@ import Foundation
                 let d=m.yaw-previous
                 expect(abs(atan2(sin(d),cos(d)))<=17.01/hz, "turn speed")
                 previous=m.yaw
-                // Reversing the mouse while it's still ahead of Mona must
+                // Reversing the mouse while it's still ahead of Teemo must
                 // not reverse the cat. Wait until the target actually passes.
                 if t<0.20 {expect(m.pose == .sprint && m.facingLeft)}
                 if m.pose == .pivot {sawPivot=true}

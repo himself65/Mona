@@ -10,7 +10,7 @@ final class Companion {
     var title: String { didSet { defaults.set(title,forKey:"title") } }
     var displayName: String {
         let name = title.trimmingCharacters(in:.whitespacesAndNewlines)
-        return name.isEmpty ? "Mona" : String(name.prefix(16))
+        return name.isEmpty ? "Teemo" : String(name.prefix(16))
     }
     var size: Double { didSet { defaults.set(size,forKey:"size") } }
     var enabled: Bool { didSet { defaults.set(enabled,forKey:"enabled"); onVisibility?() } }
@@ -56,17 +56,17 @@ final class Companion {
         self.defaults = defaults
         cursors = CursorSense(defaults:defaults)
         let dir = folder ?? FileManager.default.urls(for:.applicationSupportDirectory,in:.userDomainMask)[0]
-            .appendingPathComponent("Mona", isDirectory:true)
+            .appendingPathComponent("Teemo", isDirectory:true)
         self.folder = dir
         relay = RelayModel(defaults:defaults,folder:dir)
-        defaults.register(defaults:["title":"Mona","size":78.0,"enabled":true,"voice":true,
+        defaults.register(defaults:["title":"Teemo","size":78.0,"enabled":true,"voice":true,
                                     "nap":Motion.automaticNap,"cursorReactions":true,"controlReactions":false,
                                     "autoRest":true,"bedOnLeft":false])
         autoRest = defaults.bool(forKey:"autoRest")
         bedOnLeft = defaults.bool(forKey:"bedOnLeft")
         cursorReactions = defaults.bool(forKey:"cursorReactions")
         controlReactions = defaults.bool(forKey:"controlReactions")
-        title = defaults.string(forKey:"title") ?? "Mona"
+        title = defaults.string(forKey:"title") ?? "Teemo"
         size = min(128,max(42,defaults.double(forKey:"size")))
         enabled = defaults.bool(forKey:"enabled")
         voice = defaults.bool(forKey:"voice")

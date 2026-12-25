@@ -43,7 +43,7 @@ enum MenuIcon {
             return true
         }
         icon.isTemplate = true
-        icon.accessibilityDescription = "Mona"
+        icon.accessibilityDescription = "Teemo"
         return icon
     }
 }

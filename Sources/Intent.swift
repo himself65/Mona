@@ -172,7 +172,7 @@ struct SocialBrain {
         if touch.intrusion { memory.intrusion(at:now) }
 
         if intent.reserved {
-            // A renewed approach must be made by the pointer. Mona walking
+            // A renewed approach must be made by the pointer. Teemo walking
             // past a parked cursor cannot cause a second flight.
             if d > 0.76 { crowded = true }
             if crowded && d < 0.52 && from > 0.46 && now-lastMove < 0.12 &&

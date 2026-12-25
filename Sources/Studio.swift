@@ -37,7 +37,7 @@ private struct Tabs: View {
     }
 
     private var bedHelp: String {
-        if !pet.relay.here { return String(localized: "Bring Mona Here") }
+        if !pet.relay.here { return String(localized: "Bring Teemo Here") }
         if !pet.enabled { return String(localized: "Show Desktop Cat") }
         return pet.resting ? String(localized: "Wake your desktop cat") : String(localized: "Send your desktop cat to bed")
     }
@@ -45,7 +45,7 @@ private struct Tabs: View {
     var body: some View {
         HStack(spacing:5) {
             Kitten(pose:.idle,time:0.5,yaw:0).frame(width:43,height:43)
-            Text("Mona").font(.system(size:21,weight:.heavy,design:.rounded)).tracking(-0.6)
+            Text("Teemo").font(.system(size:21,weight:.heavy,design:.rounded)).tracking(-0.6)
             Spacer()
             if pet.enabled && pet.relay.here {
                 Text(String(format: NSLocalizedString("Energy %ld%%", comment: ""), pet.energy)).font(.system(size:11,weight:.medium))
@@ -193,7 +193,7 @@ private final class Stage: NSView {
     init(_ pet:Companion) {
         self.pet = pet
         super.init(frame:.zero)
-        setAccessibilityLabel(String(localized: "Click the yarn ball to make Mona bat it, or drag it to play."))
+        setAccessibilityLabel(String(localized: "Click the yarn ball to make Teemo bat it, or drag it to play."))
         setAccessibilityHelp(SocialInspector.pettingTip)
         setAccessibilityRole(.group)
     }
@@ -254,7 +254,7 @@ private final class Stage: NSView {
         }
         g.restoreGState()
         guard den == .away, draggingBall || moment.pose != .yarn else { return }
-        // A grabbed ball stays under the pointer. Only the loose end follows Mona.
+        // A grabbed ball stays under the pointer. Only the loose end follows Teemo.
         g.saveGState()
         defer { g.restoreGState() }
         g.setLineCap(.round)
@@ -538,7 +538,7 @@ private struct TreatButton: View {
         }
         .buttonStyle(.plain).fixedSize()
         .disabled(state?.den != .away || pet.den != .away || waiting || pet.playMotion.isFeeding)
-        .help(String(localized: "Leave a little fish cracker for Mona to find."))
+        .help(String(localized: "Leave a little fish cracker for Teemo to find."))
     }
 }
 
@@ -676,10 +676,10 @@ private struct Playground: View {
             HStack(spacing:10) {
                 VStack(alignment:.leading,spacing:3) {
                     if pet.resting {
-                        Text(String(localized: "Mona is resting. Click the bed or choose Wake Up to play again."))
+                        Text(String(localized: "Teemo is resting. Click the bed or choose Wake Up to play again."))
                     } else {
                         Text(SocialInspector.pettingTip).foregroundStyle(graphite)
-                        Text(String(localized: "Click the yarn, drag to toss it, or circle Mona twice."))
+                        Text(String(localized: "Click the yarn, drag to toss it, or circle Teemo twice."))
                     }
                 }.font(.system(size:12)).foregroundStyle(graphite2)
                 Spacer(minLength:0)
@@ -691,7 +691,7 @@ private struct Playground: View {
                         .background(pet.onStage == .loading ? yellow : .white,in:Capsule())
                 }
                 .buttonStyle(.plain).fixedSize()
-                .disabled(pet.den != .away).help(String(localized: "Preview the animation on Mona’s forehead while she waits"))
+                .disabled(pet.den != .away).help(String(localized: "Preview the waiting animation on Teemo’s forehead"))
             }.frame(width:636).padding(.bottom,SocialInspector.enabled ? 12 : 26)
         }
     }
@@ -710,7 +710,7 @@ private struct Settings: View {
                 HStack {
                     Text(String(localized: "Name"))
                     Spacer()
-                    TextField("Mona",text:$pet.title).textFieldStyle(.roundedBorder).frame(width:163)
+                    TextField("Teemo",text:$pet.title).textFieldStyle(.roundedBorder).frame(width:163)
                 }
                 HStack {
                     Text(String(localized: "Show Desktop Cat"))
@@ -721,10 +721,10 @@ private struct Settings: View {
                     Text(String(localized: "Go to bed at 18% energy"))
                     Spacer()
                     Toggle(String(localized: "Automatically go to bed"),isOn:$pet.autoRest).toggleStyle(.switch).labelsHidden()
-                }.help(String(localized: "Click the bed to wake Mona."))
+                }.help(String(localized: "Click the bed to wake Teemo."))
                 Button { pet.showRelay = true } label: {
                     HStack {
-                        Text(String(localized: "Mona Across Macs"))
+                        Text(String(localized: "Teemo Across Macs"))
                         Spacer()
                         Text(pet.relay.statusText).foregroundStyle(graphite2).lineLimit(1)
                         Image(systemName:"chevron.right").font(.caption).foregroundStyle(graphite2)
@@ -752,7 +752,7 @@ private struct Settings: View {
                         Text(String(localized: "5 seconds")).tag(5.0);Text(String(localized: "15 seconds")).tag(15.0);Text(String(localized: "30 seconds")).tag(30.0)
                         Text(String(localized: "1 minute")).tag(60.0);Text(String(localized: "Never")).tag(0.0)
                     }.labelsHidden().frame(width:142)
-                        .help(String(localized: "Automatic lets Mona groom before her nap."))
+                        .help(String(localized: "Automatic lets Teemo groom before a nap."))
                 }
                 Divider()
                 HStack {
@@ -772,7 +772,7 @@ private struct Settings: View {
                         Image(nsImage: MenuIcon.image()).resizable().frame(width: 14, height: 14)
                     }.font(.caption)
                     Spacer()
-                    Button(String(localized: "Quit Mona")) { NSApp.terminate(nil) }.buttonStyle(.plain).font(.callout)
+                    Button(String(localized: "Quit Teemo")) { NSApp.terminate(nil) }.buttonStyle(.plain).font(.callout)
                 }.foregroundStyle(graphite2)
             }.font(.system(size:13,weight:.medium)).frame(width:360)
                 .padding(26).background(.white.opacity(0.8),in:RoundedRectangle(cornerRadius:23))
@@ -798,7 +798,7 @@ struct Studio: View {
             .sheet(isPresented:Binding(get:{pet.showRelay},set:{pet.showRelay=$0})) {
                 RelayPanel(relay:pet.relay)
             }
-            .alert("Mona",isPresented:Binding(get:{pet.errorMessage != nil},set:{ if !$0 { pet.errorMessage=nil }})) {
+            .alert("Teemo",isPresented:Binding(get:{pet.errorMessage != nil},set:{ if !$0 { pet.errorMessage=nil }})) {
                 Button(String(localized: "OK")) { pet.errorMessage = nil }
             } message: { Text(pet.errorMessage ?? "") }
     }

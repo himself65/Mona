@@ -37,7 +37,7 @@ jobs:
             echo "::error::The release tag must be v$version"
             exit 1
           fi
-          echo "Building Mona $version"
+          echo "Building Teemo $version"
           commit="$(git rev-parse HEAD)"
           echo "commit=$commit" >> "$GITHUB_OUTPUT"
       - name: Check website
@@ -55,9 +55,9 @@ jobs:
         if: github.event_name == 'push' && github.ref_type == 'tag'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: Mona-macOS-${{ github.run_attempt }}
+          name: Teemo-macOS-${{ github.run_attempt }}
           path: |
-            ${{ runner.temp }}/dist/Mona-macOS.zip
+            ${{ runner.temp }}/dist/Teemo-macOS.zip
             ${{ runner.temp }}/dist/SHA256SUMS
           if-no-files-found: error
           compression-level: 0
@@ -80,7 +80,7 @@ jobs:
       - name: Verify downloaded bytes
         working-directory: dist
         shell: bash
-        run: sha256sum Mona-macOS.zip | cmp - SHA256SUMS
+        run: sha256sum Teemo-macOS.zip | cmp - SHA256SUMS
       - name: Create GitHub release
         working-directory: dist
         shell: bash
@@ -93,15 +93,15 @@ jobs:
             echo "::error::The tag no longer points to the tested commit"
             exit 1
           fi
-          gh release create "$GITHUB_REF_NAME" Mona-macOS.zip SHA256SUMS \
+          gh release create "$GITHUB_REF_NAME" Teemo-macOS.zip SHA256SUMS \
             --repo "$GITHUB_REPOSITORY" --verify-tag \
-            --title "Mona ${GITHUB_REF_NAME#v}" --notes-file - <<'NOTES'
-          **Mona for macOS 14 or later** · Universal download for Apple silicon (arm64) and Intel (x86_64).
+            --title "Teemo ${GITHUB_REF_NAME#v}" --notes-file - <<'NOTES'
+          **Teemo for macOS 14 or later** · Universal download for Apple silicon (arm64) and Intel (x86_64).
 
           The app is ad-hoc signed. It has no Developer ID signature or Apple notarization, so macOS may block it on first launch.
 
           - Download both files and run `shasum -a 256 -c SHA256SUMS` in their folder to verify the ZIP.
-          - To build locally, download this tag’s source, open its directory on a Mac with Xcode installed and run `./build.sh "$PWD/Mona.app"`. For a universal ZIP, run `./scripts/package.sh`.
+          - To build locally, download this tag’s source, open its directory on a Mac with Xcode installed and run `./build.sh "$PWD/Teemo.app"`. For a universal ZIP, run `./scripts/package.sh`.
 
           Original cat cursor concept by **Bitan Paul** · [Original demo](https://cat-cursor-xi.vercel.app/) · [Original post](https://x.com/bitan_builds/status/2136065279038029899)
           NOTES
