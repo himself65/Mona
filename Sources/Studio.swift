@@ -541,12 +541,13 @@ private struct ActionButton: View {
     let width:CGFloat
     var action: (() -> Void)?
     @State private var hover = false
-    private var sample: Double {
+    private var sampleTime: Double {
         switch pose {
-        case .purr: return 0.16
-        case .roll: return 0.60
-        case .left,.right,.both: return 0.49
-        default: return 0.39
+        case .groom: return 3.12 // Raised paw at the ear.
+        case .purr: return pose.clip.seconds * 0.16
+        case .roll: return pose.clip.seconds * 0.60
+        case .left,.right,.both: return pose.clip.seconds * 0.49
+        default: return pose.clip.seconds * 0.39
         }
     }
     var body: some View {
@@ -558,7 +559,7 @@ private struct ActionButton: View {
                     Ellipse().fill(active ? yellow : (hover ? .white : .clear))
                         .frame(width:width*0.67,height:width*0.153)
                         .offset(y:-width*0.071)
-                    Kitten(pose:pose,time:pose.clip.seconds*sample,yaw:-0.9)
+                    Kitten(pose:pose,time:sampleTime,yaw:pose == .groom ? Pose.groomYaw : -0.9)
                         .frame(width:width*0.79,height:width*0.79)
                 }
                 Text(pose.title).font(.system(size:12,weight:active ? .semibold : .medium))
@@ -570,7 +571,7 @@ private struct ActionButton: View {
 
 private struct Playground: View {
     let pet:Companion
-    private let strip:[Pose] = [.walk,.left,.right,.both,.yarn,.roll,.meow,.purr,.sleep]
+    private let strip:[Pose] = [.walk,.left,.right,.both,.yarn,.roll,.meow,.purr,.groom,.sleep]
     private var movement:Pose {
         let pose = pet.onStage
         return pose.isGait || pose == .pivot || pose == .brake ? pose : .walk
@@ -584,7 +585,7 @@ private struct Playground: View {
                     let pose = item == .walk ? movement : item
                     ActionButton(pet:pet,pose:pose,
                                  active:pet.onStage == pose || (pose == .walk && pet.onStage == .idle),
-                                 width:74)
+                                 width:666 / CGFloat(strip.count))
                 }
             }.padding(.top,4).disabled(pet.den != .away)
             Spacer(minLength:8)

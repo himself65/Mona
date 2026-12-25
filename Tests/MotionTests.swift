@@ -172,6 +172,7 @@ import Foundation
         p=Trace()
         p.nap=15
         p.step(0)
+        expect(p.step(2.8).pose == .groom)
         expect(p.step(5.3).pose == .groom)
         expect(p.step(6.1).pose == .groom)
         expect(p.step(6.2,buttons:1).pose == .left)
@@ -179,6 +180,7 @@ import Foundation
         p=Trace()
         p.nap=15
         p.step(0)
+        // A late frame leaves no room for a full wash before the nap.
         expect(p.step(7.2).pose == .sit)
         expect(p.step(14.6).pose == .lie)
         expect(p.step(15).pose == .sleep)
@@ -187,6 +189,82 @@ import Foundation
         p.step(0)
         for i in 1...90 { expect(p.step(Double(i)).pose != .sleep) }
         print("Passed scheduled rest, grooming, jitter, no-nap, quick wake and slow wake")
+    }
+
+    static func grooming() {
+        let clip = Pose.groom.clip
+        expect(clip.frames == 192 && clip.seconds == 9.6 && !clip.loop)
+        for fps in [15,30,60,120] {
+            var p = Trace()
+            p.nap = 15
+            var frames = Set<Int>()
+            for i in 0...fps*15 {
+                let t = Double(i)/Double(fps)
+                let x = t > 3 ? (i.isMultiple(of:2) ? 2.0 : -2.0) : 0
+                let m = p.step(t,x)
+                if t < 2.8 { expect(m.pose != .groom) }
+                else if t < 12.4 {
+                    expect(m.pose == .groom && p.status.state == .resting, "wash cut short at \(t)")
+                    expect(abs(m.time-(t-2.8)) < 1e-8)
+                    if m.time > 0.55 { expect(abs(m.yaw-Pose.groomYaw) < 0.003) }
+                    frames.insert(Int(m.time*Double(clip.frames)/clip.seconds))
+                } else if t < 12.9 { expect(m.pose == .sit) }
+                else if t < 15 { expect(m.pose == .lie) }
+                else { expect(m.pose == .sleep) }
+            }
+            if fps >= 30 { expect(frames.count == clip.frames, "missed grooming frames at \(fps) Hz") }
+        }
+
+        var p = Trace()
+        p.nap = 0
+        p.step(0)
+        p.step(3)
+        expect(p.step(9.5).pose == .groom)
+        expect(p.step(9.51,25).pose != .groom)
+        for i in 1...534 {
+            expect(p.step(9.51+Double(i)/10,25).pose != .groom, "resumed after interruption")
+        }
+        let repeatWash = p.step(63.1,25)
+        expect(repeatWash.pose == .groom && repeatWash.time == 0, "\(p.status)")
+
+        // The pointer and the Play preview can aim the face away from the paws.
+        // Both yield to the grooming head motion, even when the pointer drifts.
+        var stage = Motion()
+        let perch = CGPoint(x:55,y:40)
+        for i in 0..<720 {
+            let t = Double(i)/60
+            let pointer = CGPoint(x:sin(6*t),y:0)
+            let m = stage.update(now:t,mouse:pointer,screen:p.screen,size:p.size,buttons:0,napAfter:30,
+                                 facingTarget:-0.78,companionTarget:perch).moment
+            if i == 120 { expect(m.gaze != .zero) }
+            if t >= 3.4 {
+                expect(m.pose == .groom && m.gaze == .zero && abs(m.yaw-Pose.groomYaw) < 0.003)
+                expect(stage.snapshot.position == perch)
+            }
+        }
+
+        // Explicit grooming can finish even with the default 4.3 s nap delay.
+        var demo = Trace()
+        demo.step(0)
+        demo.cat.trigger(.groom,now:1,duration:clip.seconds)
+        for i in 0..<576 {
+            let t = Double(i)/60
+            let m = demo.step(1+t)
+            expect(m.pose == .groom && abs(m.time-t) < 1e-8 && demo.status.state == .interaction)
+        }
+        expect(demo.step(10.6).pose == .sit)
+        demo.cat.trigger(.groom,now:11,duration:clip.seconds)
+        expect(demo.step(11).pose == .groom)
+        var drag = demo, scroll = demo, home = demo
+        for i in 1...7 { drag.step(11+Double(i)/60,Double(i)) }
+        expect(drag.status.pose != .groom, "slow movement ignored")
+        scroll.cat.scroll(delta:62,now:11.1)
+        expect(scroll.step(11.11).pose == .roll)
+        home.cat.rest()
+        let f = home.cat.update(now:11.1,mouse:.zero,screen:home.screen,size:home.size,buttons:0,
+                                bed:CGPoint(x:400,y:350))
+        expect(f.moment.pose != .groom && home.status.den == .returning)
+        print("Passed complete grooming, nap timing, steady aim, interruption, cooldown and manual replay")
     }
 
 
@@ -492,5 +570,6 @@ import Foundation
         fatigue()
         circles()
         rest()
+        grooming()
     }
 }

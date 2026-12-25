@@ -5,6 +5,8 @@ enum Pose: String, CaseIterable {
     case idle, walk, run, sniff, sit, left, right, both, yarn, roll, lie, sleep, stretch, meow, purr, dizzy
     case creep, trot, sprint, brake, pivot, groom, loading, wake
 
+    static let groomYaw = 0.21
+
     var isGait: Bool { self == .creep || self == .walk || self == .trot || self == .run || self == .sprint }
 
     var clip: (frames: Int, seconds: Double, loop: Bool) {
@@ -14,7 +16,7 @@ enum Pose: String, CaseIterable {
         case .sprint: return (12,0.32,true)
         case .brake: return (12,0.32,false)
         case .pivot: return (12,0.27,false)
-        case .groom: return (36,1.8,false)
+        case .groom: return (192,9.6,false)
         case .idle: return (32,4.0,true)
         case .loading: return (32,3.2,true)
         case .wake: return (42,2.8,false)
@@ -582,6 +584,7 @@ struct Motion {
     private var strideScale = 1.0
     private var lift = 0.0
     private var activity = 0.0
+    private var lastGroom = -Double.infinity
     private var anchor = CGPoint.zero
     private var wake: (start: Double, origin: CGPoint, quick: Bool, offset: Double)?
     /// Clicks cause an immediate paw tap. In parallel, keep a bounded history
@@ -705,6 +708,7 @@ struct Motion {
     /// Signed scroll distance, in points. Keep several deltas between refreshes.
     mutating func scroll(delta: Double, now: Double) {
         guard den == .away, delta.isFinite, now.isFinite, abs(delta) > 0.001, reaction?.pose != .dizzy else { return }
+        if cue?.pose == .groom { cue = nil }
         rhythm.clear()
         wheel.add(delta, now)
         activity = now
@@ -730,6 +734,7 @@ struct Motion {
                 orbit.pause(now)
             } else {
                 reaction = nil
+                if pose == .groom, let frame { anchor = frame.mouse }
                 cue = (pose, now, now + max(0, duration))
             }
         }
@@ -850,7 +855,15 @@ struct Motion {
             // midway through the gesture.
             activity = max(activity,now-1.001)
         }
-        if let cue, now >= cue.end { self.cue = nil }
+        if let cue {
+            if cue.pose == .groom && (moved || mask & 7 != 0 || (changedScreen && !initial)) {
+                self.cue = nil
+            } else if now >= cue.end {
+                // The wash finishes sitting. Do not stand up just to sit down again.
+                if cue.pose == .groom { activity = now-1 }
+                self.cue = nil
+            }
+        }
         quietPress = mask & 7 != 0 && (quietPress || interest.quiet)
         if quietPress {
             paw = nil; taps.removeAll(keepingCapacity:true)
@@ -902,7 +915,9 @@ struct Motion {
         }
         let speed = hypot(velocity.x,velocity.y)
         if busy {
-            activity = now; anchor = mouse
+            activity = now
+            // Measure cumulative movement from the start of the demonstration.
+            if cue?.pose != .groom { anchor = mouse }
             wake = nil; reaction = nil; shake = Shake(); orbit.clear()
             pivot = -100; brake = -100
         } else if !changedScreen {
@@ -926,7 +941,7 @@ struct Motion {
         }
         let oldCenter = center
         let oldYaw = yaw
-        let freeze = (sleeping && !moved && !busy && !changedScreen) || waking != nil
+        let freeze = (sleeping && !moved && !busy && !changedScreen) || waking != nil || cue?.pose == .groom
         let waiting = searching || (sight.phase == .pouncing && sight.progress<0.16)
         let remembered = searching ? sight.lastSeen ?? center : mouse
         let exact = waiting ? nil : sight.landing ?? centerTarget
@@ -978,6 +993,7 @@ struct Motion {
         confusion += (doubt-confusion)*(1-exp(-dt/0.09))
         if confusion < 0.005 { confusion = 0 }
         current = present(next, time:clock, now:now, snap:changedScreen)
+        if next == .groom { lastGroom = cue?.start ?? began }
         let engaged = (state == .resting || notice.active != .plain) && next != .lie && next != .groom
         var wanted = SIMD3<Float>.zero
         if engaged, companionTarget != nil {
@@ -1001,7 +1017,9 @@ struct Motion {
         current.emphasis = notice.emphasis
         wanted += notice.expression
         gaze += (wanted-gaze)*Float(1-exp(-dt/0.078))
-        current.gaze = gaze
+        // Fade out the pointer look with the incoming pose. Paw and tongue
+        // placement need the rig's exact head transform throughout the wash.
+        current.gaze = next == .groom ? gaze*Float(1-current.blend) : gaze
         return (center,current)
     }
 
@@ -1104,10 +1122,20 @@ struct Motion {
             return Transition(.resting,.lie,(0.30+0.70*progress)*Pose.lie.clip.seconds)
         }
         if quiet < 1 { return Transition(.resting,.idle) }
-        let cycle = (quiet-1).truncatingRemainder(dividingBy:15)
         let left = napAfter > 0 ? lying-quiet : Double.infinity
-        if cycle >= 4.2 && cycle < 6 && left >= 6-cycle { return Transition(.resting,.groom,cycle-4.2) }
-        if cycle >= 8 && cycle < 9.05 && left >= 9.05-cycle { return Transition(.resting,.sniff,cycle-8) }
+        // Start at the first frame and budget for the complete wash and settle.
+        // An interrupted wash cannot resume partway through a lick.
+        let length = Pose.groom.clip.seconds
+        if current.pose == .groom && state == .resting && now-began < length {
+            return Transition(.resting,.groom)
+        }
+        if quiet >= 2.8 && now-lastGroom >= 60 && left >= length+0.2 && notice.active == .plain {
+            return Transition(.resting,.groom)
+        }
+        let sniff = (quiet-1).truncatingRemainder(dividingBy:15)-8
+        if sniff >= 0 && sniff < Pose.sniff.clip.seconds && left >= Pose.sniff.clip.seconds-sniff {
+            return Transition(.resting,.sniff,sniff)
+        }
         return Transition(.resting,.sit)
     }
 
@@ -1410,6 +1438,9 @@ struct Motion {
             aim = r.pose == .dizzy ? -0.45*spinSign : home
         } else if let pivotPoint = orbit.center {
             aim = atan2(mouse.x-pivotPoint.x,pivotPoint.y-mouse.y)
+        } else if next == .groom {
+            // Keep the near forepaw visible. The rig turns the torso for coat care.
+            aim = Pose.groomYaw
         } else if let facingTarget, facingTarget.isFinite {
             aim = facingTarget
         } else if notice.active != .plain || next.paw || next.atRest || next == .meow || next == .wake {
@@ -1419,7 +1450,8 @@ struct Motion {
         // camera-facing arc on an about-turn, with the tail trailing the chest.
         let orbiting = orbit.center != nil && reaction == nil
         if snap && lock == nil {
-            yaw = home; spin = 0; bank = 0; turnSide = 0
+            yaw = next == .groom ? aim : home
+            spin = 0; bank = 0; turnSide = 0
         } else {
             let steps = max(1,Int(ceil(dt*160)))
             let h = dt/Double(steps)

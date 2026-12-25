@@ -4,6 +4,44 @@ import Metal
 /// Exercise the actual runtime projection at intermediate phases, not just
 /// the fallback sheets. The normal desktop render always uses MSAA.
 @main struct RigTests {
+    // Sample the actual licks between atlas frames. Use the same joints as
+    // the inspector and verify the tongue renders on the mouth side of the fur.
+    static func grooming(_ gpu: KittenGPU) throws {
+        func sample(_ seconds: Double, tongue: Bool = false) throws -> [SIMD4<Float>] {
+            let frame = SIMD4<Float>(Pose.groom.rigID, Float(seconds/Pose.groom.clip.seconds),
+                                     Float(Pose.groomYaw), 2)
+            let (image, joints) = try gpu.image(frame, motion: .init(1,0,0,0),
+                                               previous: .init(-1,0,1,1), side: 256)
+            guard let data = image.dataProvider?.data, let bytes = CFDataGetBytePtr(data)
+            else { fatalError("Missing grooming frame") }
+            var pink = 0
+            for i in stride(from: 0, to: 256*256*4, by: 4) {
+                if bytes[i+3] > 240 && bytes[i] > 161 && bytes[i+1] < 128 && bytes[i+2] > bytes[i+1]+5 {
+                    pink += 1
+                }
+            }
+            precondition((pink > 8) == tongue, "Unexpected tongue coverage at \(seconds) s: \(pink)")
+            return joints
+        }
+        let low = try sample(0.67, tongue: true)
+        let high = try sample(1.79, tongue: true)
+        let rightEar = try sample(3.05)
+        let pause = try sample(4.0)
+        let other = try sample(4.45, tongue: true)
+        let leftEar = try sample(5.22)
+        let flank = try sample(6.65, tongue: true)
+        let rear = try sample(7.81, tongue: true)
+        let end = try sample(Pose.groom.clip.seconds)
+        precondition(high[13].z > low[13].z + 0.24 && high[17].z < 0.14)
+        precondition(rightEar[13].z > rightEar[0].z && rightEar[17].z < 0.14)
+        precondition(pause[13].z < 0.14 && pause[17].z < 0.14)
+        precondition(other[17].z > 0.48 && other[13].z < 0.14)
+        precondition(leftEar[17].z > leftEar[0].z && leftEar[13].z < 0.14)
+        precondition(flank[1].z < 0.45 && rear[1].z < 0.45 && rear[26].x < flank[26].x-7)
+        precondition(end[1].z > 0.84 && end[13].z < 0.14 && end[17].z < 0.14)
+        print("Grooming: paw licks, both ear strokes, weight transfer, flank, haunch and seated finish")
+    }
+
     static func main() throws {
         precondition(Set(Pose.allCases.map(\.rigID)) == Set((0..<24).map(Float.init)))
         let source = try String(contentsOfFile:"Renderer/Cat.metal",encoding:.utf8)
@@ -13,6 +51,7 @@ import Metal
         }
         print("Metal device: \(device.name)")
         let gpu = try KittenGPU(source:source)
+        try grooming(gpu)
         let side=96
         var pixels = [UInt8](repeating:0,count:side*side*4)
         let edge = frameBorder(side: side)

@@ -30,7 +30,7 @@ import AppKit
             }
         }
         print("Verified \(count) frames in \(Pose.allCases.count) animations. Clipped frames: \(clipped)")
-        if clipped != 0 || count != 1682 { exit(1) }
+        if clipped != 0 || count != 1838 { exit(1) }
 
         // Exercise the actual fallback drawing path on every host. These
         // poses reuse the atlas and have no dedicated sheets to enumerate.

@@ -11,7 +11,7 @@ private let poses: [(name: String, count: Int, yaw: Float)] = [
     ("roll",24,1.08), ("sleep",32,0.6), ("stretch",24,0.98), ("meow",28,0.24),
     ("dizzy",48,0.45), ("sit",32,0.59), ("purr",40,0), ("lie",32,0.6),
     ("creep",24,0), ("trot",16,0), ("sprint",12,0), ("brake",12,0),
-    ("pivot",12,0), ("groom",36,0.21), ("loading",32,0.0), ("wake",42,0.6)
+    ("pivot",12,0), ("groom",192,0.21), ("loading",32,0.0), ("wake",42,0.6)
 ]
 
 private func directional(_ pose: Int) -> Bool {
@@ -67,8 +67,8 @@ private func frame(_ pose: Int, _ view: Int, _ time: Float) -> SIMD4<Float> {
 
 private func run() throws {
     let args = CommandLine.arguments
-    guard args.count == 3 || (args.count == 4 && ["--sample", "--new"].contains(args[3])) else {
-        throw Failure("Usage: bake path/to/Cat.metal path/to/resources [--sample|--new]")
+    guard args.count == 3 || (args.count == 4 && ["--sample", "--new", "--groom"].contains(args[3])) else {
+        throw Failure("Usage: bake path/to/Cat.metal path/to/resources [--sample|--new|--groom]")
     }
     let baker = try KittenGPU(source: String(contentsOfFile: args[1], encoding: .utf8))
     let output = URL(fileURLWithPath: args[2], isDirectory: true)
@@ -82,6 +82,7 @@ private func run() throws {
     }
     for (pose, item) in poses.enumerated() {
         if args.last == "--new" && pose < 16 { continue }
+        if args.last == "--groom" && item.name != "groom" { continue }
         for view in 0..<(directional(pose) ? 9 : 1) {
             let frames = (0..<item.count).map { frame(pose, view, Float($0) / Float(item.count)) }
             let url = output.appendingPathComponent("\(item.name)-\(view).png")

@@ -100,12 +100,15 @@ final class SpriteBank {
                 let beats = u * (m.trick == .knead ? 4.0:5.0)
                 m.pose = Int(beats)%2 == 0 ? .left:.right
                 m.time = beats.truncatingRemainder(dividingBy:1)*m.pose.clip.seconds
-            case .peek: m.pose = .groom
+            case .peek:
+                // Only borrow the first cheek sweep for Peekaboo.
+                m.pose = .groom
+                m.time = 2.65 + 0.93*u
             case .hug: m.pose = .purr
             case .flop: m.pose = .roll
             default: m.pose = .both
             }
-            if ![.knead,.dance].contains(m.trick) { m.time = u*m.pose.clip.seconds }
+            if ![.knead,.dance,.peek].contains(m.trick) { m.time = u*m.pose.clip.seconds }
         }
         let key = FrameKey(m)
         guard let image = frame(key) else { return }

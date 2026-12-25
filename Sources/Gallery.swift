@@ -29,6 +29,7 @@ struct Gallery: View {
     let pet: Companion
     @State private var pose = Pose.walk
     @State private var direction = -2
+    @State private var groomDirection = 0
     @State private var speed = 1.0
     @State private var playing = true
     @State private var bones = false
@@ -37,9 +38,13 @@ struct Gallery: View {
 
     private var count: Int { pose.clip.frames }
     private var now: Double { ProcessInfo.processInfo.systemUptime }
+    // Open the wash facing the viewer without losing the walking angle.
+    private var heading: Binding<Int> { pose == .groom ? $groomDirection : $direction }
 
     private func yaw(at time: Double) -> Double {
-        let start = Double(direction) * .pi / 4
+        let facing = heading.wrappedValue
+        if pose == .groom && facing == 0 { return Pose.groomYaw }
+        let start = Double(facing) * .pi / 4
         guard pose == .pivot else { return start }
         let u = min(1, max(0, (time / pose.clip.seconds - 0.15) / 0.7))
         let angle = start + (start <= 0 ? Double.pi : -Double.pi) * u * u * (3 - 2 * u)
@@ -83,9 +88,9 @@ struct Gallery: View {
             .frame(width: 644, height: 380)
 
             VStack(spacing: 7) {
-                actionRow(String(localized: "Daily"), [.idle, .walk, .run, .sit, .loading, .lie, .sleep, .wake])
+                actionRow(String(localized: "Daily"), [.idle, .walk, .run, .sit, .groom, .lie, .sleep, .wake])
                 actionRow(String(localized: "Fun"), [.left, .right, .both, .dizzy, .purr, .stretch, .meow, .roll])
-                actionRow(String(localized: "More"), [.creep, .trot, .sprint, .brake, .pivot, .sniff, .groom, .yarn])
+                actionRow(String(localized: "More"), [.creep, .trot, .sprint, .brake, .pivot, .sniff, .loading, .yarn])
             }
             .frame(width: 644)
             .padding(.top, 18)
@@ -213,14 +218,15 @@ struct Gallery: View {
     }
 
     private func arrow(_ value: Int, _ symbol: String, _ title: String) -> some View {
-        Button { direction = value } label: {
+        let selected = value == heading.wrappedValue
+        return Button { heading.wrappedValue = value } label: {
             Image(systemName: "arrow." + symbol)
                 .font(.system(size: 13, weight: .semibold))
                 .frame(width: 31, height: 31)
         }
-        .buttonStyle(GalleryPill(selected: value == direction))
+        .buttonStyle(GalleryPill(selected: selected))
         .accessibilityLabel(String(format: NSLocalizedString("Facing %@", comment: ""), title))
-        .accessibilityAddTraits(value == direction ? .isSelected : [])
+        .accessibilityAddTraits(selected ? .isSelected : [])
         .help(String(format: NSLocalizedString("Facing %@", comment: ""), title))
     }
 
@@ -260,7 +266,7 @@ struct Gallery: View {
             Text(String(format: "%02d / %02d", index + 1, count))
                 .font(.system(size: 13, weight: .medium, design: .rounded).monospacedDigit())
                 .foregroundStyle(graphite2)
-                .frame(width: 59, alignment: .trailing)
+                .frame(width: count >= 100 ? 76 : 59, alignment: .trailing)
                 .accessibilityHidden(true)
         }
         .frame(width: 644, height: 36)
