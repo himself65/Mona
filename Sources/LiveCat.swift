@@ -37,12 +37,16 @@ extension Pose {
     }
 }
 
+extension Expression {
+    var rig: KittenGPU.Channels { (face,body,detail) }
+}
+
 extension Moment {
-    /// Six vectors per outgoing body, in the order expected by poseRig.
+    /// Nine vectors per outgoing body, in the order expected by poseRig.
     var rigSource: [SIMD4<Float>] {
         guard !source.isEmpty else { return [] }
         var vectors = [SIMD4<Float>]()
-        vectors.reserveCapacity(source.count*6)
+        vectors.reserveCapacity(source.count*KittenGPU.layerStride)
         for s in source {
             vectors.append(.init(s.pose.rigID, Float(s.pose.progress(s.time)), Float(s.yaw), Float(s.weight)))
             vectors.append(s.motion)
@@ -50,6 +54,9 @@ extension Moment {
             vectors.append(s.action)
             vectors.append(.init(s.edge,Float(s.spin),0,0))
             vectors.append(s.scroll)
+            vectors.append(s.expression.face)
+            vectors.append(s.expression.body)
+            vectors.append(s.expression.detail)
         }
         return vectors
     }
@@ -59,7 +66,7 @@ final class LiveCat {
     static let shared = LiveCat()
     typealias Vec = SIMD4<Float>
     private var gpu:KittenGPU?
-    private struct Frame:Hashable { let pose,motion,previous,scroll:Vec; let turning:Float; let gaze:SIMD3<Float>; let pounce,edgeLeap:Float; let trick:SIMD3<Float>; let side:Int }
+    private struct Frame:Hashable { let pose,motion,previous,scroll:Vec; let expression:Expression; let turning:Float; let gaze:SIMD3<Float>; let pounce,edgeLeap:Float; let trick:SIMD3<Float>; let side:Int }
     private var miniatures: [Frame:(CGImage,[Vec])] = [:]
     var ready:Bool { gpu != nil }
 
@@ -73,20 +80,21 @@ final class LiveCat {
 
     /// Returns the right forepaw in the same 256-unit space as the decorations.
     @discardableResult
-    func draw(_ m:Moment,in g:CGContext,rect:CGRect,showYarn:Bool = true,bones:Bool = false) -> CGPoint? {
+    func draw(_ m:Moment,in g:CGContext,rect:CGRect,showYarn:Bool = true,bones:Bool = false,
+              capture: (([Vec]) -> Void)? = nil) -> CGPoint? {
         guard let renderer = gpu else { SpriteBank.main.draw(m,in:g,rect:rect,showYarn:showYarn); return nil }
         let t = m.pose.progress(m.time)
         let side = rect.width <= 72 ? 128 : rect.width < 130 ? 192 : rect.width < 216 ? 288 : rect.width < 350 ? 416 : 576
         let frame = Frame(pose:Vec(m.pose.rigID,Float(t),Float(m.yaw),side>=288 ? 4:2),
                           motion:Vec(Float(m.strideScale),Float(m.lift),Float(m.bank),Float(m.confusion)),
                           previous:Vec(m.previous?.rigID ?? -1,Float(m.previous?.progress(m.previousTime) ?? 0),
-                                       Float(m.blend),Float(m.spinSign)),scroll:m.scroll,turning:Float(m.turnPhase),gaze:m.gaze,pounce:m.pounce,
+                                       Float(m.blend),Float(m.spinSign)),scroll:m.scroll,expression:m.expression,turning:Float(m.turnPhase),gaze:m.gaze,pounce:m.pounce,
                           edgeLeap:m.edgeLeap,trick:SIMD3(Float(m.trick.rawValue),Float(m.trickPhase),Float(m.trickSide)),side:side)
         let image:CGImage, joints:[Vec]
         do {
             if m.previous == nil, let pair = miniatures[frame] { (image,joints) = pair }
             else {
-                (image,joints) = try renderer.image(frame.pose,motion:frame.motion,previous:frame.previous,turning:frame.turning,gaze:frame.gaze,pounce:frame.pounce,trick:frame.trick,edgeLeap:frame.edgeLeap,scroll:frame.scroll,source:m.rigSource,side:side)
+                (image,joints) = try renderer.image(frame.pose,motion:frame.motion,previous:frame.previous,turning:frame.turning,gaze:frame.gaze,pounce:frame.pounce,trick:frame.trick,edgeLeap:frame.edgeLeap,scroll:frame.scroll,expression:frame.expression.rig,source:m.rigSource,side:side)
                 if rect.width <= 72 && m.previous == nil {
                     if miniatures.count >= 160 { miniatures.removeAll(keepingCapacity:true) }
                     miniatures[frame] = (image,joints)
@@ -98,6 +106,7 @@ final class LiveCat {
             return nil
         }
 
+        capture?(joints)
         g.saveGState()
         defer { g.restoreGState() }
         g.translateBy(x:rect.minX,y:rect.minY)

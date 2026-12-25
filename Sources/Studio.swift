@@ -159,6 +159,9 @@ struct YarnBall {
 @MainActor
 private final class Stage: NSView {
     let pet:Companion
+    // The window server may occlude the offscreen self-check window.
+    // Keep the live view clock running while it captures its own frames.
+    private let checking = CommandLine.arguments.contains("--check")
     private var timer:Timer?
     private var center = CGPoint(x:376,y:161)
     private var yarn = YarnBall()
@@ -170,6 +173,7 @@ private final class Stage: NSView {
     private var lead = 1.0
     private var cursor:CGPoint?
     private var target:CGPoint?
+    private var landmarks:TouchLandmarks?
     private var lastDemo = -1.0
     private var lastTick: Double?
     private var lastReadout = -1.0
@@ -190,6 +194,7 @@ private final class Stage: NSView {
         self.pet = pet
         super.init(frame:.zero)
         setAccessibilityLabel(String(localized: "Click the yarn ball to make Mona bat it, or drag it to play."))
+        setAccessibilityHelp(SocialInspector.pettingTip)
         setAccessibilityRole(.group)
     }
     required init?(coder:NSCoder) { fatalError() }
@@ -218,6 +223,8 @@ private final class Stage: NSView {
     }
     override func draw(_ dirtyRect:NSRect) {
         guard let g=NSGraphicsContext.current?.cgContext else { return }
+        // Keep only the visible rig. Bed and atlas frames have no hit map.
+        landmarks = nil
         let rect = CGRect(x:center.x-side/2,y:center.y-side/2,width:side,height:side)
         let den = pet.playMotion.snapshot.den
         if den != .away {
@@ -229,17 +236,19 @@ private final class Stage: NSView {
             }
             CatBed.draw(in:g,rect:bedBox,front:true)
         }
+        if let treat = moment.treatPoint { drawTreat(at:appKit(treat),in:g) }
         let protect = cursor.map { CGPoint(x:$0.x-rect.minX,y:$0.y-rect.minY) }
         g.saveGState()
         if let protect {
-            g.setAlpha(CompanionSpace.opacity(cursor:protect,side:side))
+            g.setAlpha(CompanionSpace.opacity(cursor:protect,side:side,petting:moment.touchPresence))
             g.beginTransparencyLayer(auxiliaryInfo:nil)
         }
-        let attachment = LiveCat.shared.draw(moment,in:g,rect:rect,showYarn:!draggingBall)
+        let attachment = LiveCat.shared.draw(moment,in:g,rect:rect,showYarn:!draggingBall,
+                                              capture:{ self.landmarks = TouchLandmarks(joints:$0) })
         if let protect {
             g.saveGState()
             g.translateBy(x:rect.minX,y:rect.minY)
-            CompanionSpace.protect(g,cursor:protect,side:side)
+            CompanionSpace.protect(g,cursor:protect,side:side,petting:moment.touchPresence)
             g.restoreGState()
             g.endTransparencyLayer()
         }
@@ -269,6 +278,50 @@ private final class Stage: NSView {
         g.translateBy(x:ball.x,y:ball.y);g.scaleBy(x:0.69,y:0.69)
         SpriteBank.ball(g,x:0,y:0,angle:yarn.rotation)
     }
+    private func drawTreat(at point:CGPoint,in g:CGContext) {
+        g.saveGState()
+        defer { g.restoreGState() }
+        g.translateBy(x:point.x,y:point.y)
+        let scale = side*0.11/30
+        g.scaleBy(x:scale,y:scale)
+        g.setFillColor(CGColor(gray:0,alpha:0.12))
+        g.fillEllipse(in:CGRect(x:-15,y:2,width:30,height:7))
+        g.rotate(by:-0.10)
+        let fish = CGMutablePath()
+        fish.move(to:CGPoint(x:-8,y:-2))
+        fish.addCurve(to:CGPoint(x:15,y:0),control1:CGPoint(x:0,y:-12),control2:CGPoint(x:12,y:-7))
+        fish.addCurve(to:CGPoint(x:-8,y:2),control1:CGPoint(x:13,y:7),control2:CGPoint(x:0,y:11))
+        fish.addLine(to:CGPoint(x:-15,y:6))
+        fish.addQuadCurve(to:CGPoint(x:-15,y:-6),control:CGPoint(x:-12,y:0))
+        fish.closeSubpath()
+        g.setLineJoin(.round)
+        g.setLineWidth(1.5)
+        g.setStrokeColor(CGColor(srgbRed:0.53,green:0.28,blue:0.10,alpha:1))
+        g.setFillColor(CGColor(srgbRed:0.86,green:0.56,blue:0.24,alpha:1))
+        g.addPath(fish)
+        g.drawPath(using:.fillStroke)
+        g.setFillColor(CGColor(srgbRed:0.43,green:0.21,blue:0.07,alpha:1))
+        g.fillEllipse(in:CGRect(x:7,y:-3,width:3,height:3))
+        g.setFillColor(CGColor(srgbRed:1,green:0.78,blue:0.45,alpha:1))
+        for x in [-4,0,4] { g.fillEllipse(in:CGRect(x:x,y:0,width:2,height:2)) }
+    }
+
+    private func offerTreat(now:Double,screen:CGRect) {
+        guard !pet.playMotion.isFeeding,pet.playMotion.snapshot.den == .away,
+              grabOrigin == nil,localButton == 0 else { return }
+        cancelPreview()
+        strikeAt = nil
+        strikeOrigin = nil
+        // Keep enough runway for the approach and leave the yarn in place.
+        let margin = min(side*0.36,bounds.width/2)
+        let y = min(bounds.maxY-side*0.10,center.y+0.26*side)
+        let direction = center.x < bounds.midX ? 1.0 : -1.0
+        let edge = direction > 0 ? bounds.maxX-margin : bounds.minX+margin
+        var x = center.x + direction*min(2.7*side,abs(edge-center.x))
+        if hypot(x-ball.x,y-ball.y) < side*0.25 { x -= direction*side*0.30 }
+        pet.playMotion.offerTreat(at:appKit(CGPoint(x:x,y:y)),now:now,screen:screen,size:side)
+    }
+
     private func cancelPreview() {
         guard previewing else { return }
         previewing = false
@@ -286,7 +339,8 @@ private final class Stage: NSView {
         CGPoint(x:point.x,y:bounds.height-point.y)
     }
     private func advance() {
-        guard let window,window.isVisible,window.occlusionState.contains(.visible),!bounds.isEmpty else { return }
+        guard let window, window.isVisible, !bounds.isEmpty,
+              checking || window.occlusionState.contains(.visible) else { return }
         let now = ProcessInfo.processInfo.systemUptime
         let dt = min(0.1,max(0,now - (lastTick ?? now)))
         if lastTick == nil, pet.playMotion.snapshot.position != .zero {
@@ -300,7 +354,7 @@ private final class Stage: NSView {
             strikeOrigin = nil; strikeAt = nil; grabOrigin = nil
             draggingBall = false; localButton = 0; previewing = false
         } else if !pet.resting && atHome { pet.playMotion.recall() }
-        let point = convert(window.mouseLocationOutsideOfEventStream,from:nil)
+        let point = checking ? CGPoint(x:-500,y:-500) : convert(window.mouseLocationOutsideOfEventStream,from:nil)
         if let previous = cursor, bounds.contains(point) && window.isKeyWindow && grabOrigin == nil {
             // Ignore hand tremor when the stage first opens or plays a sample.
             // Once acquired, send every point to Motion for ordinary tracking.
@@ -351,12 +405,19 @@ private final class Stage: NSView {
         // Transparent margins of the 262-point rig give a wider range of
         // movement than a square footprint without clipping ears or feet.
         let stage = CGRect(x:-7,y:-19,width:bounds.width+14,height:bounds.height+24)
+        if pet.treatRequested {
+            pet.treatRequested = false
+            offerTreat(now:now,screen:stage)
+        }
         let pointOnStage = appKit(target ?? center)
         let perch = destination == nil ? space.destination(mouse:pointOnStage,screen:stage,size:side) : nil
+        let canPet = !draggingBall && grabOrigin == nil && strikeOrigin == nil && !previewing &&
+            target != nil && stageDen == .away && window.isKeyWindow && bounds.contains(point)
         let state = pet.playMotion.update(now:now,mouse:pointOnStage,screen:stage,
                                           size:side,buttons:buttons,napAfter:pet.nap,
                                           centerTarget:destination.map(appKit),facingTarget:facing,companionTarget:perch,
-                                          bed:appKit(CGPoint(x:bedBox.midX,y:bedBox.midY)),autoRest:false)
+                                          bed:appKit(CGPoint(x:bedBox.midX,y:bedBox.midY)),autoRest:false,
+                                          landmarks:landmarks,socialEnabled:canPet)
         if state.moment.hunt == .pouncing && moment.hunt != .pouncing {
             space.approach(from:appKit(center),toward:pet.playMotion.snapshot.lastSeen ?? pointOnStage)
         }
@@ -386,6 +447,7 @@ private final class Stage: NSView {
         guard pet.playMotion.snapshot.state != .dizzy else { return }
         cancelPreview()
         let p = convert(event.locationInWindow,from:nil)
+        if pet.playMotion.isFeeding && hypot(p.x-ball.x,p.y-ball.y) < 27 { return }
         if pet.playMotion.snapshot.den != .away {
             if button == 1 && pet.resting && bedBox.insetBy(dx:12,dy:12).contains(p) && p.y>bedBox.midY-16 {
                 pet.toggleBed()
@@ -462,6 +524,24 @@ private struct Playfield:NSViewRepresentable {
     func updateNSView(_ nsView:Stage,context:Context) {}
 }
 
+private struct TreatButton: View {
+    let pet: Companion
+
+    var body: some View {
+        let state = pet.playStatus?.snapshot
+        let waiting = state?.social.intent.reserved == true || state?.state == .dizzy
+        Button(action:pet.offerTreat) {
+            Label(String(localized: "Offer Treat"),systemImage:"fish.fill")
+                .font(.system(size:12,weight:.medium))
+                .padding(.horizontal,12).frame(height:29)
+                .background(yellow,in:Capsule())
+        }
+        .buttonStyle(.plain).fixedSize()
+        .disabled(state?.den != .away || pet.den != .away || waiting || pet.playMotion.isFeeding)
+        .help(String(localized: "Leave a little fish cracker for Mona to find."))
+    }
+}
+
 /// Only the playground shows this readout. The desktop sprite stays clean.
 private struct PlayStatus: View {
     let pet: Companion
@@ -491,6 +571,8 @@ private struct PlayStatus: View {
             if let state {
                 if state.den != .away {
                     Label(state.den.title,systemImage:"moon.zzz.fill")
+                } else if pet.playMotion.isFeeding {
+                    Label(String(localized: "Snack time"),systemImage:"fish.fill")
                 } else if state.trick != .none {
                     Label(state.trick.title,systemImage:"pawprint.fill")
                 } else if state.hunt.looking {
@@ -508,6 +590,8 @@ private struct PlayStatus: View {
                 } else if state.state == .circling || confusion > 0.1 {
                     Label(String(format: NSLocalizedString("Puzzled %ld%%", comment: ""), Int((confusion*100).rounded())),systemImage:"questionmark.circle")
                         .monospacedDigit().labelStyle(.titleAndIcon)
+                } else if state.social.intent != .follow || state.social.mood == .annoyed {
+                    Label(state.social.mood.title,systemImage:state.social.mood.symbol)
                 } else if state.state.title != pet.onStage.title {
                     Text(state.state.title)
                 }
@@ -576,7 +660,10 @@ private struct Playground: View {
     var body: some View {
         VStack(spacing:0) {
             PlayStatus(pet:pet)
-            Playfield(pet:pet).frame(height:322)
+            if SocialInspector.enabled {
+                SocialInspector(status:pet.playStatus?.snapshot.social ?? SocialStatus())
+            }
+            Playfield(pet:pet).frame(height:SocialInspector.enabled ? 280 : 322)
             HStack(spacing:0) {
                 ForEach(strip,id:\.self) { item in
                     let pose = item == .walk ? movement : item
@@ -586,19 +673,26 @@ private struct Playground: View {
                 }
             }.padding(.top,4).disabled(pet.den != .away)
             Spacer(minLength:8)
-            HStack(spacing:14) {
-                Text(pet.resting ? String(localized: "Mona is resting. Click the bed or choose Wake Up to play again.") :
-                     String(localized: "Click the yarn to bat it, drag and release to throw it, or circle Mona twice."))
-                    .font(.system(size:12)).foregroundStyle(graphite2)
+            HStack(spacing:10) {
+                VStack(alignment:.leading,spacing:3) {
+                    if pet.resting {
+                        Text(String(localized: "Mona is resting. Click the bed or choose Wake Up to play again."))
+                    } else {
+                        Text(SocialInspector.pettingTip).foregroundStyle(graphite)
+                        Text(String(localized: "Click the yarn, drag to toss it, or circle Mona twice."))
+                    }
+                }.font(.system(size:12)).foregroundStyle(graphite2)
+                Spacer(minLength:0)
+                TreatButton(pet:pet)
                 Button { pet.demo(.loading,audible:false) } label: {
                     Label(String(localized: "Show Spinner"),systemImage:"hourglass")
                         .font(.system(size:12,weight:.medium))
                         .padding(.horizontal,13).frame(height:29)
                         .background(pet.onStage == .loading ? yellow : .white,in:Capsule())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.plain).fixedSize()
                 .disabled(pet.den != .away).help(String(localized: "Preview the animation on Mona’s forehead while she waits"))
-            }.padding(.bottom,26)
+            }.frame(width:636).padding(.bottom,SocialInspector.enabled ? 12 : 26)
         }
     }
 }

@@ -142,24 +142,27 @@ struct CompanionSpace {
     }
 
     /// The cursor is a hotspot relative to the sprite's top-left corner.
-    static func opacity(cursor: CGPoint, side: CGFloat) -> CGFloat {
+    static func opacity(cursor: CGPoint, side: CGFloat, petting: Double = 0) -> CGFloat {
         guard side>0 else { return 1 }
         let d = hypot(cursor.x-side/2,cursor.y-side/2)/side
         let t = min(1,max(0,(d-0.12)/0.52))
-        return 0.24 + 0.76*t*t*(3-2*t)
+        let cleared = 0.24 + 0.76*t*t*(3-2*t)
+        return cleared+(1-cleared)*0.96*min(1,max(0,petting))
     }
 
     /// Call after drawing into the transparent sprite, in flipped local points.
     /// Clear the hotspot and feather the outer ring with destination-out.
-    static func protect(_ g: CGContext, cursor: CGPoint, side: CGFloat) {
-        let outer = 20 + min(16,max(6,side*0.13))
+    static func protect(_ g: CGContext, cursor: CGPoint, side: CGFloat, petting: Double = 0) {
+        let depth = min(1,max(0,petting))
+        let inner = 20-16*depth
+        let outer = inner + min(16,max(6,side*0.13))*(1-0.48*depth)
         guard side>0, cursor.x >= -outer, cursor.y >= -outer,
               cursor.x <= side+outer, cursor.y <= side+outer else { return }
         g.saveGState()
         g.clip(to:CGRect(x:0,y:0,width:side,height:side))
         g.setAlpha(1)
         g.setBlendMode(.destinationOut)
-        g.drawRadialGradient(erase, startCenter:cursor,startRadius:20,
+        g.drawRadialGradient(erase, startCenter:cursor,startRadius:inner,
                              endCenter:cursor,endRadius:outer,options:.drawsBeforeStartLocation)
         g.restoreGState()
     }

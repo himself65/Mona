@@ -109,7 +109,7 @@ struct EdgePath {
         duration = carry.exhausted ? 0.63:0.53
     }
 
-    func sample(_ now:Double) -> EdgeFrame {
+    func sample(_ now:Double, mood:MoodCarry? = nil) -> EdgeFrame {
         let elapsed = max(0,now-start)
         let u = min(1,elapsed/duration)
         let d = hypot(end.x-origin.x,end.y-origin.y)
@@ -117,6 +117,9 @@ struct EdgePath {
         var part: Double
         var m: Moment
         var state = carry
+        // Flight geometry uses the takeoff snapshot. Carry forward any
+        // change in mood since the previous frame, including time to cool off.
+        if let mood { state.mood = mood }
         if incoming {
             // Ballistic travel up to forepaw contact, then the feet absorb
             // the remaining 0.09 body lengths in sync with the skeleton.
@@ -152,7 +155,7 @@ struct EdgePath {
             m = Moment(pose:gait,time:gait.clip.seconds*phase,facingLeft:yaw<0,yaw:yaw)
             m.previous = source.pose; m.previousTime = source.time; m.blend = turn
             m.strideScale = 1.10
-            state = Motion.Carry(stamina:carry.stamina,attention:carry.attention,phase:phase,exhausted:carry.exhausted)
+            state.phase = phase
         }
         let center = CGPoint(x:origin.x+(end.x-origin.x)*part,
                              y:origin.y+(end.y-origin.y)*part+size*m.edgeHeight)
@@ -180,7 +183,7 @@ struct LocalCrossing {
                 // Finish the landing before responding to another crossing.
                 // No queue: only the latest pointer display matters.
                 if now-trip.start>=trip.duration { path = nil }
-                return trip.sample(now)
+                return trip.sample(now,mood:carry.mood)
             }
             if screen == home.screen {
                 path = nil; destination = nil
@@ -192,7 +195,7 @@ struct LocalCrossing {
                 path = back
                 return back.sample(now)
             }
-            if now-trip.start<trip.duration { return trip.sample(now) }
+            if now-trip.start<trip.duration { return trip.sample(now,mood:carry.mood) }
             let target = destination ?? pointer
             let arrival = EdgePath(into:target.screen,visible:target.visible,edge:trip.edge.opposite,
                                    at:seam,now:now,size:size,carry:carry)

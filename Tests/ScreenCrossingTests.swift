@@ -55,8 +55,10 @@ import Foundation
     }
 
     static let mainDisplay = Display(screen:CGRect(x:-260,y:-120,width:1312,height:882))
-    static let tired = Motion.Carry(stamina:0.36,attention:0.76,phase:0.41,exhausted:true)
-    static let fresh = Motion.Carry(stamina:0.91,attention:0.76,phase:0.41,exhausted:false)
+    static let tired = Motion.Carry(stamina:0.36,attention:0.76,phase:0.41,exhausted:true,
+                                    mood:MoodCarry(affection:0.77,curiosity:0.23,comfort:0.56))
+    static let fresh = Motion.Carry(stamina:0.91,attention:0.76,phase:0.41,exhausted:false,
+                                    mood:MoodCarry(affection:0.86,curiosity:0.79,comfort:0.93))
 
     struct Trip {
         let source, target: Display
@@ -70,6 +72,8 @@ import Foundation
         mutating func show(_ frame: EdgeFrame, cat: inout Motion, mouse: CGPoint, now: Double) {
             let old = cat.carry
             let leap = frame.moment.edgeLeap
+            check(frame.carry.mood != nil && frame.carry.mood == old.mood,
+                  "\(label) mood was lost or rewound during flight")
             let display = leap < 0 ? source : target
             check(frame.screen == display.screen && frame.visible == display.visible,
                   "\(label) wrong clipping display \(frame.screen), phase \(leap)")
@@ -95,6 +99,8 @@ import Foundation
                   "\(label) display and motion diverged")
             check(cat.carry.stamina == old.stamina && cat.carry.exhausted == old.exhausted,
                   "\(label) changed fatigue in transit")
+            check(cat.carry.mood?.valid == true && cat.carry.mood != MoodCarry(),
+                  "\(label) lost mood at frame adoption")
         }
 
         mutating func land(_ cat: Motion) {
@@ -105,6 +111,8 @@ import Foundation
                   "\(label) did not return to ordinary pursuit")
             check(step <= Motion.maxSpeed(for:size)*dt+0.01,
                   "\(label) jumped \(step) pt at landing from \(last.center) to \(cat.snapshot.position)")
+            check(cat.carry.mood?.valid == true && cat.carry.mood != MoodCarry(),
+                  "\(label) reset mood on landing")
             landed = true
         }
 
@@ -217,6 +225,8 @@ import Foundation
             if let value = y.arrival {
                 check(value.stamina == transfer?.stamina && value.exhausted == transfer?.exhausted,
                       "\(trip.label) energy lost at handoff")
+                check(value.mood != nil && value.mood == transfer?.mood,
+                      "\(trip.label) mood changed between machines")
                 accepted += 1
             }
             if trip.landed { break }
@@ -268,6 +278,7 @@ import Foundation
                                size:size,position:previous,moment:cat.displayMoment,carry:cat.carry)
             }
             if let f {
+                check(f.carry.mood == cat.carry.mood,"mood lost on reversal, paired=\(paired)")
                 if canceled && !jumping {
                     check(f.screen == home.screen && f.moment.edgeLeap >= 0 && gap(f.center,previous)<1e-6,
                           "reversal restarted from another position")
@@ -303,6 +314,6 @@ import Foundation
             reverse(paired:paired,inset:12)
             reverse(paired:paired,inset:76,corner:true)
         }
-        print("PASS 288 local and 72 paired crossings, six reversals, four edges, landing and stamina at 30/60/120 Hz")
+        print("PASS 288 local and 72 paired crossings, six reversals, four edges, landing, mood and stamina at 30/60/120 Hz")
     }
 }

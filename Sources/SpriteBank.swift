@@ -109,6 +109,27 @@ final class SpriteBank {
             default: m.pose = .both
             }
             if ![.knead,.dance,.peek].contains(m.trick) { m.time = u*m.pose.clip.seconds }
+        } else if m.pose == .idle || m.pose == .sit {
+            // Borrow the wind-up, never the impact, for a gentle push.
+            // Keep quiet blinks in the current atlas and avoid replaying
+            // a full spin or a meow just to show a moment of contact.
+            let e = m.expression
+            if abs(e.detail.y) > 0.15 {
+                m.pose = e.detail.y < 0 ? .left : .right
+                m.time = 0.21 * Double(abs(e.detail.y)) * m.pose.clip.seconds
+            } else if e.detail.w > 0.18 {
+                m.pose = .lie
+                m.time = Double(e.detail.w) * m.pose.clip.seconds
+            } else if abs(e.detail.z) > 0.18 || e.body.y > 0.44 {
+                m.pose = .idle
+                m.yaw += 1.28 * Double(e.detail.z)
+                m.yaw = atan2(sin(m.yaw),cos(m.yaw))
+                if e.body.y > 0.44 { m.time = 0 }
+            } else if e.face.x > 0.42 || e.face.w > 0.58 {
+                m.time = 0.69 * m.pose.clip.seconds
+            } else if abs(e.detail.x) > 0.42 {
+                m.time = (e.detail.x > 0 ? 0.25 : 0.33) * m.pose.clip.seconds
+            }
         }
         let key = FrameKey(m)
         guard let image = frame(key) else { return }

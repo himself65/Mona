@@ -2,7 +2,7 @@ import Foundation
 import Metal
 import CoreGraphics
 
-/// A frame contains seven base vectors, optional transition layers, a rig and a
+/// A frame contains ten base vectors, optional transition layers, a rig and a
 /// premultiplied RGBA image. Call from a single queue per renderer.
 final class KittenGPU {
     struct Failure: LocalizedError {
@@ -10,6 +10,8 @@ final class KittenGPU {
         init(_ message: String) { errorDescription = message }
     }
     typealias Vec = SIMD4<Float>
+    typealias Channels = (face:Vec, body:Vec, detail:Vec)
+    static let layerStride = 9
     private let pipeline, rigPipeline: MTLComputePipelineState
     private let queue: MTLCommandQueue
     private let rig, joints: MTLBuffer
@@ -43,13 +45,15 @@ final class KittenGPU {
     }
 
     func render(_ frame:Vec, motion:Vec = Vec(1,0,0,0), previous:Vec = Vec(-1,0,1,1), turning:Float = 0,gaze:SIMD3<Float> = .zero,pounce:Float = -1,trick:SIMD3<Float> = .zero,
-                edgeLeap:Float = -1, scroll:Vec = .zero, source:[Vec] = [], side:Int, into address:UnsafeMutableRawPointer, rowBytes:Int) throws {
+                edgeLeap:Float = -1, scroll:Vec = .zero,
+                expression:Channels = (.zero,.zero,.zero), source:[Vec] = [], side:Int, into address:UnsafeMutableRawPointer, rowBytes:Int) throws {
         let canvas = try texture(side)
         guard let commands = queue.makeCommandBuffer(), let setup = commands.makeComputeCommandEncoder()
         else { throw Failure("Cannot begin frame") }
         setup.setComputePipelineState(rigPipeline)
         var params = [frame,motion,previous,Vec(turning,gaze.x,gaze.y,gaze.z),
-                      Vec(pounce,trick.x,trick.y,trick.z),Vec(edgeLeap,Float(source.count/6),0,0),scroll]
+                      Vec(pounce,trick.x,trick.y,trick.z),Vec(edgeLeap,Float(source.count/Self.layerStride),0,0),scroll,
+                      expression.face,expression.body,expression.detail]
         params.append(contentsOf:source)
         params.withUnsafeBytes { raw in setup.setBytes(raw.baseAddress!,length:raw.count,index:0) }
         setup.setBuffer(rig,offset:0,index:1)
@@ -72,10 +76,11 @@ final class KittenGPU {
         canvas.getBytes(address,bytesPerRow:rowBytes,from:MTLRegionMake2D(0,0,side,side),mipmapLevel:0)
     }
 
-    func image(_ frame:Vec,motion:Vec,previous:Vec,turning:Float = 0,gaze:SIMD3<Float> = .zero,pounce:Float = -1,trick:SIMD3<Float> = .zero,edgeLeap:Float = -1,scroll:Vec = .zero, source:[Vec] = [],side:Int) throws -> (CGImage,[Vec]) {
+    func image(_ frame:Vec,motion:Vec,previous:Vec,turning:Float = 0,gaze:SIMD3<Float> = .zero,pounce:Float = -1,trick:SIMD3<Float> = .zero,edgeLeap:Float = -1,scroll:Vec = .zero,
+                expression:Channels = (.zero,.zero,.zero), source:[Vec] = [],side:Int) throws -> (CGImage,[Vec]) {
         var rgba = Data(count:side*side*4)
         try rgba.withUnsafeMutableBytes { (raw:UnsafeMutableRawBufferPointer) in
-            try render(frame,motion:motion,previous:previous,turning:turning,gaze:gaze,pounce:pounce,trick:trick,edgeLeap:edgeLeap,scroll:scroll,source:source,side:side,into:raw.baseAddress!,rowBytes:4*side)
+            try render(frame,motion:motion,previous:previous,turning:turning,gaze:gaze,pounce:pounce,trick:trick,edgeLeap:edgeLeap,scroll:scroll,expression:expression,source:source,side:side,into:raw.baseAddress!,rowBytes:4*side)
         }
         let info = CGBitmapInfo(rawValue:CGBitmapInfo.byteOrder32Big.rawValue | CGImageAlphaInfo.premultipliedLast.rawValue)
         guard let provider = CGDataProvider(data:rgba as CFData),

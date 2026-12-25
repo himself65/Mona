@@ -28,7 +28,8 @@ float cap(float3 p,float3 a,float3 b,float r,float e) {
 }
 struct Cat {
     int pose;
-    float lap, pull, earRub;
+    float lap, pull, earRub, push;
+    float4 affect; // slow blink, cheek rub, tension, surprise
     float arch, phase, yaw, blink, voice, lean, tilt, turn, topple, bow;
     float earFold, earFlick, tailSwing, tumble, rollY, spiral, drowsy, quality;
     float3 head, shoulder, hip, foot[4], knee[4], hock[4], wrist[4], tail[7];
@@ -708,10 +709,10 @@ float3 shade(float3 p, float3 rd, constant Cat &c) {
         coat=mix(coat,honey,.66f*bridge*smoothstep(.04f,.33f,h.z));
         // Subtle apricot tipping along the bridge, brows and ears.
         float brow=length(float2((w.x-.1f-.20f*h.y)/.033f,(h.y-.222f)/.137f));
-        float blush=exp(-sq((w.x-.367f)/.113f)-sq((h.y+.174f)/.059f));
+        float blush=exp(-sq((w.x-.367f)/(.113f+.034f*c.affect.y))-sq((h.y+.174f)/(.059f+.029f*c.affect.y)));
         if(h.z>.14f) {
             coat=mix(coat,honey,.44f*(1.f-smoothstep(.52f,1.3f,brow)));
-            coat=mix(coat,float3(.98f,.564f,.461f),.56f*blush*smoothstep(.14f,.31f,h.z));
+            coat=mix(coat,float3(.98f,.564f,.461f),(.56f+.29f*c.affect.y)*blush*smoothstep(.14f,.31f,h.z));
         }
         if(h.y>.26f) {
             coat=mix(coat,honey,.66f*smoothstep(.31f,.77f,h.y));
@@ -735,6 +736,9 @@ float3 shade(float3 p, float3 rd, constant Cat &c) {
     if (f.head<.014f && h.z>.12f && (c.pose!=Groom || f.feet>.015f)) {
         float2 uv=float2(w.x-.247f,h.y+.041f);
         float2 pupil=uv*float2(1.055f,1.f);
+        pupil.y-=.314f*uv.x*c.affect.z;
+        pupil.y*=1.f+1.61f*c.affect.z;
+        pupil*=1.f-.162f*c.affect.w;
         float d=length(pupil*float2(1.f,1.f+3.1f*c.blink*c.blink));
         float3 ink=float3(.138f,.096f,.087f);
         float3 ring=float3(1.f,.992f,.937f);
@@ -746,11 +750,13 @@ float3 shade(float3 p, float3 rd, constant Cat &c) {
             float spiral=abs(fract(12.22f*r-theta/tau+.13f*sin(c.phase*6.f))-.5f);
             float line=max(smoothstep(.237f,.389f,spiral),1.f-smoothstep(.012f,.034f,r));
             rgb=mix(rgb,mix(ring,ink,line),1.f-smoothstep(.129f,.15f,r));
-        } else if(c.blink>.73f) rgb=mix(rgb,ink,1.f-smoothstep(.018f,.032f,arc));
-        else {
+        } else {
+            // Close the lids continuously during a deliberate slow blink.
+            float closed=c.affect.x>0.f?smoothstep(.51f,.89f,c.blink):step(.73f,c.blink);
+            float3 lids=mix(rgb,ink,1.f-smoothstep(.018f,.032f,arc));
             float3 eye=mix(ink,ring,smoothstep(.107f,.12f,d));
             eye=mix(eye,float3(1,.97,.90),1.f-smoothstep(.012f,.025f,length(uv-float2(sign(h.x)*.032f,.043f))));
-            rgb=mix(rgb,eye,1.f-smoothstep(.144f,.158f,d));
+            rgb=mix(mix(rgb,eye,1.f-smoothstep(.144f,.158f,d)),lids,closed);
         }
         float2 snout=float2(w.x,h.y+.139f);
         float nose=length(snout*float2(.84f,1.20f));
@@ -765,6 +771,20 @@ float3 shade(float3 p, float3 rd, constant Cat &c) {
             float lip=length(float2(snout.x-.046f,snout.y+.025f));
             if(snout.y<-.034f && snout.x<.095f) rgb=mix(rgb,cocoa,.81f*(1.f-smoothstep(.003f,.014f,abs(lip-.044f))));
         }
+    }
+    // A lifted paw turns the sole outward. Four small warm pads stay
+    // attached to the underside as the wrist bends and the toes unfold.
+    if(abs(c.push)>.42f && f.feet<.071f) {
+        int i=c.push>0.f?1:0;
+        float3 joint=c.wrist[i], axis=normalize(c.foot[i]-joint);
+        float3 sole=normalize(cross(float3(1,0,0),axis));
+        float3 local=p-joint;
+        float2 uv=float2(dot(local,cross(axis,sole)),dot(local,axis));
+        float center=length((uv-float2(0,.029f))*float2(.82f,1.f))-.061f;
+        float toe=length(float2(abs(uv.x)-.063f,uv.y-.145f))-.028f;
+        toe=min(toe,length(uv-float2(0,.176f))-.032f);
+        float pad=(1.f-smoothstep(-.006f,.009f,min(toe,center)))*smoothstep(.031f,.056f,dot(local,sole));
+        rgb=mix(rgb,float3(.714f,.409f,.377f),pad*smoothstep(.42f,.88f,abs(c.push)));
     }
     if(f.tongue<.004f) {
         float seam=exp(-sq(h.x/.012f)-sq((h.y+.262f)/.03f));
@@ -819,6 +839,8 @@ void crossfade(thread Cat &c,thread const Cat &prev,float a) {
     c.drowsy=mix(prev.drowsy,c.drowsy,f);
     c.lap=mix(prev.lap,c.lap,f); c.pull=mix(prev.pull,c.pull,f);
     c.earRub=mix(prev.earRub,c.earRub,f);
+    c.affect=mix(prev.affect,c.affect,f);
+    c.push=mix(prev.push,c.push,f);
     c.head=mix(prev.head,c.head,f); c.shoulder=mix(prev.shoulder,c.shoulder,f); c.hip=mix(prev.hip,c.hip,f);
     for(int j=0;j<4;j++) {
         c.knee[j]=mix(prev.knee[j],c.knee[j],f);
@@ -1168,9 +1190,105 @@ inline void followScroll(thread Cat &c, float4 scroll) {
     }
 }
 
+// These are muscle weights, not a second action clock. The controller can
+// relax the ears while the tail still flicks, or keep a blink through a turn.
+inline void respond(thread Cat &c,float4 face,float4 body,float4 detail) {
+    float blink=face.x, lean=face.y, chin=face.z, rub=face.w;
+    float tense=body.x, alert=body.y, arch=body.z, swish=body.w;
+    float ear=detail.x, paw=detail.y, away=detail.z, rest=detail.w;
+    float pull=max(tense*.61f,alert), turn=abs(away);
+    c.affect=float4(blink,rub,tense,alert);
+    c.blink=mix(max(c.blink,blink),0.f,alert);
+    c.earFold+=.15f*rub+.68f*tense-.17f*alert+.13f*arch;
+    c.earRub+=.48f*ear+.14f*lean*rub;
+    c.earFlick+=.66f*ear-.49f*away;
+
+    // Press the cheek into the stroke, letting the chin lead. For a recoil,
+    // the head draws back farther than the chest and the paws stay planted.
+    float3 pelvis=c.hip;
+    float2 direction=float2(cos(c.yaw),sin(c.yaw));
+    c.head.xz+=.19f*lean*direction;
+    c.shoulder.xz+=.071f*lean*direction;
+    c.head+=float3(.21f*away-.057f*paw,
+                   .115f*chin+.104f*rub+.182f*alert-.148f*tense-.147f*arch,
+                   .093f*rub-.256f*pull-.133f*turn+.077f*arch);
+    c.shoulder+=float3(.062f*away-.084f*paw,.076f*alert-.086f*tense-.064f*arch,
+                       .054f*rub-.125f*pull);
+    c.hip.y+=.142f*arch+.051f*alert;
+    c.arch+=.189f*arch+.086f*pull;
+    c.turn+=.273f*lean+1.24f*away;
+    c.tilt+=-.301f*lean-.113f*ear+.133f*away;
+    c.bow+=.544f*chin+.171f*rub+.091f*alert-.104f*tense-.183f*arch;
+
+    // A soft roll onto one shoulder. Fold the feet toward the chest before
+    // rocking onto the back, leaving the head turned toward the viewer.
+    float breath=sin(c.phase);
+    float shoulder=sin(c.yaw)>0.f?-1.f:1.f;
+    if(rest>0.f) {
+        float curl=smoothstep(0.f,.72f,rest);
+        c.rollY=mix(c.rollY,.626f,curl);
+        c.topple+=shoulder*2.47f*smoothstep(.18f,1.f,rest);
+        c.hip=mix(c.hip,float3(.072f*shoulder,.671f,-.456f),curl);
+        c.shoulder=mix(c.shoulder,float3(.013f*shoulder,.631f+.025f*breath,.194f),curl);
+        float orient=smoothstep(.5f,1.f,rest);
+        c.head=mix(c.head,float3(.073f*shoulder+.051f*lean,.611f-.031f*chin,.729f),curl);
+        c.tilt-=.571f*shoulder*rest;
+        c.turn+=orient*(.21f*shoulder+.891f*sin(c.yaw));
+        c.bow-=orient*(.464f*abs(sin(c.yaw))+.413f);
+        c.earFold+=.414f*rest;
+        c.earRub-=.48f*shoulder*orient;
+        c.arch*=1.f-curl;
+        float2 up=float2(sin(c.topple),cos(c.topple));
+        for(int i=0;i<4;i++) {
+            float s=(i&1)?1.f:-1.f;
+            bool front=i<2;
+            float3 w=c.wrist[i], toe=c.foot[i]-w;
+            float3 tucked=float3(s*(front?.247f:.314f),.137f+.043f*s*breath,
+                                 (front?.195f:-.351f)+.055f*s);
+            float3 soft=float3(-.039f*s,.039f,front?-.138f:.136f);
+            float3 knee=c.knee[i], ankle=c.hock[i];
+            w=mix(w,tucked,curl);
+            float height=c.rollY+dot(w.xy-float2(0,c.rollY),up);
+            w.xy+=max(.111f-height,0.f)*up;
+            placePaw(c,i,w,mix(toe,soft,curl),curl);
+            c.knee[i]=mix(knee,c.knee[i],curl);
+            c.hock[i]=mix(ankle,c.hock[i],curl);
+        }
+    }
+    // Reach from the wrist with the toes up, then relax the elbow on
+    // retraction. The opposite forefoot continues to carry the weight.
+    if(paw!=0.f) {
+        int i=paw>0.f?1:0;
+        float lift=abs(paw), s=sign(paw);
+        float3 w=c.wrist[i], toe=c.foot[i]-w;
+        c.push=paw;
+        float3 reach=c.shoulder+float3(.673f*s,-.095f,.628f);
+        w=mix(w,reach,lift);
+        w.y+=.594f*lift*(1.f-lift);
+        placePaw(c,i,w,mix(toe,float3(.058f*s,.179f,.01f),lift),lift);
+    }
+    // Bend from the root to the tip. The final two links make the larger
+    // sweep and the plume stays continuous even on a fully seated cat.
+    for(int i=0;i<7;i++) {
+        float u=float(i)/6.f;
+        float3 p=c.tail[i]+(c.hip-pelvis)*(1.f-.55f*u);
+        p.xz=c.hip.xz+rot(p.xz-c.hip.xz,swish*(.21f*u+.62f*u*u));
+        p.y+=(.239f*abs(swish)+.133f*alert)*u*u;
+        if(rest>0.f) {
+            float2 up=float2(sin(c.topple),cos(c.topple));
+            p=mix(p,c.hip+float3(.427f*shoulder*sin(4.36f*u),-.102f*u,-.202f-.813f*sin(1.79f*u)),rest);
+            float height=c.rollY+dot(p.xy-float2(0,c.rollY),up);
+            p.xy+=max(.115f-height,0.f)*up;
+        }
+        p.xz*=min(1.f,1.696f/max(.01f,length(p.xz)));
+        c.tail[i]=p;
+    }
+}
+
 // Apply the original gesture and gaze to each layer before blending the
 // joints. An interrupted pounce or wash is not an ordinary standing pose.
-inline Cat samplePose(float4 p,float4 motion,float4 look,float4 action,float edge,float spin,float4 scroll) {
+inline Cat samplePose(float4 p,float4 motion,float4 look,float4 action,float edge,float spin,
+                      float4 scroll,float4 face,float4 body,float4 detail) {
     Cat c;
     if(edge>=0.f) {
         c=animate(Stand,p.y,p.z,1.f,0.f,0.f,0.f,1.f,0.f);
@@ -1180,6 +1298,7 @@ inline Cat samplePose(float4 p,float4 motion,float4 look,float4 action,float edg
     else c=animate(int(p.x),p.y,p.z,motion.x,motion.y,motion.z,motion.w,spin,look.x);
     if(any(scroll.xyz!=float3(0))) followScroll(c,scroll);
     c.turn+=look.y; c.bow+=look.z; c.tilt+=look.w;
+    if(any(abs(face)+abs(body)+abs(detail)>0.f)) respond(c,face,body,detail);
     return c;
 }
 
@@ -1189,15 +1308,16 @@ kernel void poseRig(constant float4 *params [[buffer(0)]],device Cat &rig [[buff
                     device float4 *joints [[buffer(2)]],uint id [[thread_position_in_grid]]) {
     if(id!=0) return;
     float4 p=params[0], motion=params[1], prev=params[2];
-    Cat c=samplePose(p,motion,params[3],params[4],params[5].x,prev.w,params[6]);
+    Cat c=samplePose(p,motion,params[3],params[4],params[5].x,prev.w,params[6],params[7],params[8],params[9]);
     int count=int(params[5].y);
     if(count>0) {
         // Replay only the bounded, active mix at the last transition.
         // This runs once per frame, never in the per-pixel distance field.
         Cat from;
         for(int i=0;i<count;++i) {
-            int k=7+i*6;
-            Cat layer=samplePose(params[k],params[k+1],params[k+2],params[k+3],params[k+4].x,params[k+4].y,params[k+5]);
+            int k=10+i*9;
+            Cat layer=samplePose(params[k],params[k+1],params[k+2],params[k+3],params[k+4].x,params[k+4].y,
+                                 params[k+5],params[k+6],params[k+7],params[k+8]);
             if(i>0) crossfade(layer,from,params[k].w);
             from=layer;
         }

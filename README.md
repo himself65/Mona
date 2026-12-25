@@ -18,6 +18,9 @@ The download is ad hoc signed and has no Apple notarization. macOS may block the
 
 ## Play
 
+- **Pet her.** Move the pointer slowly toward her forehead, then stroke back and forth without clicking. Try her cheek, chin or back. Watch her eyes, ears and tail. A stationary pointer does not count as petting.
+- **Give her room.** A tail flick and a raised paw mean she has had enough. Stop and she can settle beside you. Keep petting and she will walk away. Follow her too closely and she may run. Leave the pointer still and she may come back on her own.
+- **Offer a treat.** In **Play**, choose **Offer Treat**. Watch her pause, hurry over, pull the little fish cracker closer with a paw and take a few bites. Treats stay in the practice area. Give her time if she wants a break.
 - **Chase.** Draw two tight circles. Mona turns in place, loses her balance and takes a moment to recover. A distant click makes her crouch and pounce.
 - **Scroll.** Mona watches the page move. A quick flick can make her reach for it once. If she is asleep, she just peeks. You can still choose **Roll** in **Play**.
 - **Rest.** Choose **Go to Bed** for quiet time. At 18% energy she can also head home on her own. She walks to her bed and slows down as she reaches it. Click her bed to wake her.
@@ -46,10 +49,10 @@ Each Mac observes pointer motion independently. Fast reversals or using both mic
 
 ## Privacy
 
-Mona runs locally. She observes pointer movement, clicks, scrolling and app switches. Pointer samples stay in memory. Mona does not need screen recording or a microphone.
+Mona runs locally. She observes pointer movement, clicks, scrolling and app switches. Touch history stays in memory and expires automatically. Mona does not need screen recording or a microphone.
 
 - **Reactions** can use Accessibility to recognize window buttons, menus and Dock icons. This is off by default. The app requests control roles and geometry without reading text or sending clicks.
-- **Mona Across Macs** is opt-in. Bonjour discovers the other Mac. A paired connection carries handoff requests, edge information, cat state and heartbeats over TLS. Pointer paths and screen contents stay on each Mac. Choose **Forget Pairing** on both devices to remove the pairing.
+- **Mona Across Macs** is opt-in. Bonjour discovers the other Mac. A paired connection carries handoff requests, edge information, physical state, mood levels, remaining quiet time and heartbeats over TLS. Pointer paths and screen contents stay on each Mac. Choose **Forget Pairing** on both devices to remove the pairing.
 - A custom meow and the pairing key are stored in the local Application Support folder. Keep both out of bug reports.
 
 ## Build

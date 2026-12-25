@@ -120,6 +120,7 @@ struct PoseSample: Hashable {
     let weight, yaw, spin: Double
     let motion, look, action, scroll: SIMD4<Float>
     let edge: Float
+    let expression: Expression
     init(_ m: Moment) {
         pose = m.pose; time = m.time; weight = m.blend; yaw = m.yaw; spin = m.spinSign
         motion = .init(Float(m.strideScale),Float(m.lift),Float(m.bank),Float(m.confusion))
@@ -127,6 +128,7 @@ struct PoseSample: Hashable {
         action = .init(m.pounce,Float(m.trick.rawValue),Float(m.trickPhase),Float(m.trickSide))
         scroll = m.scroll
         edge = m.edgeLeap
+        expression = m.expression
     }
 }
 
@@ -153,6 +155,9 @@ struct Moment {
     var gaze = SIMD3<Float>.zero
     /// Signed horizontal and vertical attention, paw lift, and leading side.
     var scroll = SIMD4<Float>.zero
+    var expression = Expression()
+    var touchPresence = 0.0
+    var treatPoint: CGPoint?
     var edgeLeap: Float = -1
     var edgeHeight: Double = 0
     var pounce: Float = -1
@@ -192,14 +197,16 @@ struct Motion {
     static let automaticNap = -1.0
     private static let usualNap = 4.3
 
-    /// Only durable physical state crosses displays. Input history, windows,
+    /// Only durable physical and emotional state crosses displays. Input history, windows,
     /// queued clicks and unfinished gestures belong to the source computer.
     struct Carry: Codable {
-        let stamina, attention, phase: Double
+        let stamina, attention: Double
+        var phase: Double
         let exhausted: Bool
-        var valid: Bool { [stamina,attention,phase].allSatisfy { (0...1).contains($0) } }
+        var mood: MoodCarry? = nil
+        var valid: Bool { [stamina,attention,phase].allSatisfy { (0...1).contains($0) } && (mood?.valid ?? true) }
     }
-    var carry: Carry { Carry(stamina:stamina,attention:attention,phase:phase,exhausted:exhausted) }
+    var carry: Carry { Carry(stamina:stamina,attention:attention,phase:phase,exhausted:exhausted,mood:social.carry) }
     mutating func adopt(_ value:Carry) {
         guard value.valid else { return }
         self = Motion()
@@ -208,6 +215,7 @@ struct Motion {
         phase = value.phase
         exhausted = stamina<=0.18 || (value.exhausted && stamina<0.47)
         restArmed = !exhausted
+        social.restore(value.mood)
     }
 
     var displayMoment: Moment { current }
@@ -220,6 +228,7 @@ struct Motion {
         let old = center
         let delta = frame.map { $0.screen == screen ? now-$0.time : 0 } ?? 0
         adopt(sample.carry)
+        social.restore(sample.carry.mood,elapsed:min(0.1,max(0,delta)))
         let pose = sample.moment
         center = sample.center
         yaw = pose.yaw; heading = yaw
@@ -533,7 +542,22 @@ struct Motion {
         let locked: Bool
         let pose: Pose
         let gait: Pose?
+        let social: SocialStatus
     }
+    private var social = SocialBrain()
+    private var treat: Treat?
+    private var wasFeeding = false
+    var isFeeding: Bool { treat != nil }
+
+    mutating func offerTreat(at point: CGPoint, now: Double, screen: CGRect, size: Double) {
+        guard frame != nil, den == .away, !social.intent.reserved, reaction == nil,
+              now.isFinite, point.x.isFinite, point.y.isFinite, size.isFinite, size > 0 else { return }
+        cue = nil; wake = nil; rhythm.clear(); clickPoint = nil; paw = nil
+        treat = Treat()
+        treat?.offer(at:point,now:now,center:center,size:size,screen:screen)
+        wasFeeding = false
+    }
+
     private var state = State.resting
     private var enteredAt = 0.0
     private var stamina = 1.0
@@ -541,6 +565,16 @@ struct Motion {
     private var attention = 1.0
     private var bodyVelocity = CGPoint.zero
     private var recoveryEnd = -100.0
+    private var socialStatus: SocialStatus {
+        var value = social.status(pose:current.pose,tired:exhausted,den:den)
+        if let treat {
+            value.snacking = true
+            value.seconds = max(0,(frame?.time ?? treat.offered)-treat.offered)
+            value.mood = current.pose == .sniff || current.treatPoint == nil ? .content : .curious
+        }
+        return value
+    }
+
     var snapshot: Snapshot {
         Snapshot(state:state,den:den,trick:rhythm.active,hunt:sight.phase,lastSeen:sight.lastSeen,enteredAt:enteredAt,position:center,velocity:bodyVelocity,
                  yaw:yaw,stamina:stamina,attention:attention,confusion:confusion,
@@ -549,7 +583,8 @@ struct Motion {
                  heading:heading,spin:spin,stepPhase:phase,strideScale:strideScale,
                  lift:lift,bank:bank,turnPhase:turnPhase,exhausted:exhausted,
                  locked:state == .dizzy || state == .circling || reaction?.pose == .purr,
-                 pose:current.pose,gait:current.pose.isGait ? current.pose : nil)
+                 pose:current.pose,gait:current.pose.isGait ? current.pose : nil,
+                 social:socialStatus)
     }
 
     private mutating func energy(_ elapsed: Double) {
@@ -779,6 +814,7 @@ struct Motion {
 
     mutating func trigger(_ pose: Pose, now: Double, duration: Double, pointer: CGPoint? = nil) {
         guard den == .away, now.isFinite, duration.isFinite, reaction?.pose != .dizzy else { return }
+        treat = nil
         if pose.paw {
             press(pose, now, duration)
         } else {
@@ -866,7 +902,9 @@ struct Motion {
                          buttons mask: Int, napAfter: Double = Motion.automaticNap,
                          centerTarget: CGPoint? = nil, facingTarget: Double? = nil,
                          companionTarget: CGPoint? = nil, interest: Interest = .plain,
-                         bed: CGPoint? = nil, autoRest: Bool = true, allowIdleWash: Bool = true) -> (center: CGPoint, moment: Moment) {
+                         bed: CGPoint? = nil, autoRest: Bool = true, allowIdleWash: Bool = true,
+                         landmarks: TouchLandmarks? = nil, avoidControl: CGRect? = nil,
+                         socialEnabled: Bool = true) -> (center: CGPoint, moment: Moment) {
         guard now.isFinite, mouse.x.isFinite, mouse.y.isFinite, size.isFinite else { return (center,current) }
         if let frame, frame.time > now { self = Motion() }
         let bounds = screen.standardized
@@ -904,9 +942,38 @@ struct Motion {
         if let bed, bed.x.isFinite, bed.y.isFinite {
             if visitBed(bed,now:now,mouse:mouse,screen:bounds,size:width,dt:dt,elapsed:rawDt,
                         snap:changedScreen,automatic:autoRest && mask == 0) {
+                social.rest(rawDt,asleep:den == .asleep)
+                treat = nil; wasFeeding = false
                 return (center,current)
             }
         } else if den != .away { den = .away; activity = now }
+        let wasSocial = social.holds
+        let click = clickPoint != nil || paw != nil || (mask & 7) != 0
+        let input = click || wheel.hasInput || requestedTrick != nil
+        if changedScreen || gap || input { treat = nil }
+        let feeding = treat?.step(now:now,center:center,size:width)
+        if feeding == nil { treat = nil }
+        let socialAvailable = (socialEnabled || social.intent.reserved) && companionTarget != nil && centerTarget == nil &&
+            !changedScreen && reaction == nil && orbit.center == nil && now >= recoveryEnd &&
+            wake == nil && cue == nil && sight.phase == .tracking && rhythm.active == .none
+        social.step(now:now,elapsed:rawDt,pointer:mouse,travel:hypot(travel.x,travel.y),
+                    center:center,perch:companionTarget,size:width,yaw:yaw,screen:bounds,
+                    avoid:avoidControl,landmarks:landmarks,pose:current.pose,stamina:stamina,
+                    tired:exhausted,engaged:current.pose == .run || current.pose == .sprint ||
+                    current.pose.paw || current.trick != .none,available:socialAvailable && feeding == nil,
+                    canTouch:socialEnabled && interest == .plain && !quietPress && current.scroll == .zero && !dragging,
+                    settled:!pursuit.active || pursuit.speed < 9,input:input,
+                    canChoose:napAfter == Self.automaticNap || napAfter == 0,click:click)
+        if (social.holds && socialAvailable) || feeding != nil {
+            return socialFrame(now:now,dt:dt,mouse:mouse,size:width,screen:bounds,
+                               reset:!wasSocial || social.activeTime == 0,feeding:feeding)
+        }
+        if (wasSocial && !social.holds) || wasFeeding {
+            activity = now; anchor = mouse; wasFeeding = false
+            pursuit.move(&center,target:center,lock:nil,screen:bounds,now:now,dt:0,size:width,
+                         snap:false,resetHistory:true,stamina:stamina,tired:exhausted,
+                         attention:attention,hold:true,exact:true)
+        }
         let dist = distance(mouse,anchor)
         // Until the chin is down, an interrupted descent reverses from
         // the current height. Wake starts fully curled and would pull her down.
@@ -1089,7 +1156,12 @@ struct Motion {
         // fixed nap settings count the time spent grooming towards sleep.
         if wash != nil && napAfter == Self.automaticNap { activity = now-1.001 }
         if next == .groom, let cue { groomReady = cue.start + 60 }
+        let outgoing = current
         current = present(next, time:clock, now:now, snap:changedScreen)
+        if !changedScreen && outgoing.pose == next {
+            current.expression = outgoing.expression.approaching(Expression(),dt:dt)
+        }
+        current.touchPresence = outgoing.touchPresence*exp(-dt/0.11)
         let engaged = (state == .resting || (scrollPose != nil && scrollPose != .sleep) || notice.active != .plain) && next != .lie && next != .groom
         var wanted = SIMD3<Float>.zero
         if engaged, companionTarget != nil {
@@ -1942,5 +2014,118 @@ struct Motion {
             }
             return nil
         }
+    }
+}
+
+extension Motion {
+    /// One owner for the feet. Social decisions hold a destination for a
+    /// whole action and use the same gait, steering and blend as pursuit.
+    private mutating func socialFrame(now: Double, dt: Double, mouse: CGPoint,
+                                      size: Double, screen: CGRect, reset: Bool,
+                                      feeding: TreatFrame?) -> (CGPoint,Moment) {
+        let old = center
+        let intent = social.intent, age = social.activeTime
+        if wash != nil { wash = nil; groomReady = now+1.5 }
+        anchor = mouse; activity = now
+        velocity = .zero; pivot = -100; brake = -100
+        sight.reset(mouse,now); orbit.suppress(mouse,now)
+        rhythm.clear(); notice = Notice(); shake = Shake()
+        wheel = Wheel(); paw = nil; taps.removeAll(keepingCapacity:true)
+        requestedTrick = nil; clickPoint = nil; lastPress = nil
+        held = 0; quietPress = false; dragOrigin = nil; dragging = false
+        let starting = feeding == nil ? reset : !wasFeeding
+        wasFeeding = feeding != nil
+        if starting {
+            pursuit.move(&center,target:center,lock:nil,screen:screen,now:now,dt:0,size:size,
+                         snap:false,resetHistory:true,stamina:stamina,tired:exhausted,
+                         attention:attention,hold:true,exact:true)
+        }
+        var goal = social.target
+        var desired = social.facing
+        var clock: Double?
+        var pose = Pose.sit
+        var look = SIMD3<Float>.zero
+        var expression = Expression.response(to:social,yaw:yaw)
+        let direction = mouse.x < center.x ? -1.0 : 1.0
+        if let feeding {
+            pose = feeding.pose; goal = feeding.goal
+            desired = feeding.yaw ?? yaw; clock = feeding.time
+            expression = feeding.expression; look = feeding.gaze
+            if feeding.finishedEating { social.rewarded() }
+        } else {
+            switch intent {
+            case .inspect, .enjoy:
+                if social.zone == .back || (intent == .inspect && current.pose == .idle) { pose = .idle }
+                if intent == .inspect {
+                    look = SIMD3(Float(social.side)*0.16,0.11,0.06)
+                    if social.rousing && age < 0.54 {
+                        pose = .wake
+                        clock = age*1.72
+                    }
+                }
+            case .watch:
+                desired = direction*0.78
+                look = SIMD3(Float(direction)*0.21,0.12,0.08)
+            case .alone:
+                if age >= 2.0 && age < 5.62 {
+                    pose = .groom; clock = 5.94+age-2.0
+                    homeYaw = direction
+                } else {
+                    let glance = smooth((age-0.48)/0.4)*smooth((1.65-age)/0.36)
+                    look = SIMD3(Float(direction*glance*0.53),0.04,0.0)
+                    if age >= 5.62 { desired = -direction*0.67 }
+                }
+            case .play:
+                pose = age < 0.42 ? .creep : .idle
+                desired = social.side*0.62
+                look = SIMD3(Float(social.side)*0.14,0.16,0.08)
+            case .startle: pose = .idle
+            case .flee, .returnToOwner, .sidestep, .follow, .invite, .ignore, .lounge, .warn: break
+            }
+        }
+        if let goal {
+            let bearing = atan2(goal.x-center.x,center.y-goal.y)
+            desired = bearing
+            if feeding == nil && intent != .flee {
+                pursuit.walkHome(&center,goal:goal,size:size,weary:exhausted,age:age,dt:dt)
+                pose = .walk
+            } else if feeding == nil && age < 0.15 {
+                pose = .creep
+            } else {
+                pursue(mouse,in:screen,size:size,now:now,dt:dt,snap:false,gap:false,hold:false,
+                       busy:true,centerTarget:goal,companionTarget:nil)
+                pose = pursuit.active ? pace(size) : (distance(center,goal)>1 ? .creep : .idle)
+            }
+            if distance(old,goal) < 2 { desired = heading }
+            // The center curves past the cracker. Keep eyes and chest on
+            // the food rather than swiveling toward the last tiny correction.
+            if let food = feeding?.point, distance(old,goal) < 0.45*size {
+                desired = atan2(food.x-old.x,old.y-food.y)
+            }
+            heading = desired; lastTravel = now
+        }
+        let moving = pose.isGait && goal != nil
+        enter(moving ? (exhausted ? .fatigued : .locomotion) :
+                (intent == .alone || intent == .lounge ? .resting : .interaction),now)
+        attention += ((intent == .alone ? 0.30 : 0.94)-attention)*(1-exp(-dt/0.33))
+        orient(mouse,now:now,dt:dt,next:pose,snap:false,facingTarget:desired)
+        bodyVelocity = dt > 0 ? CGPoint(x:(center.x-old.x)/dt,y:(center.y-old.y)/dt) : .zero
+        if pose.isGait {
+            advance(pose,distance:distance(old,center),size:size,dt:dt)
+            clock = phase*pose.clip.seconds
+        } else {
+            lift *= exp(-dt/0.055)
+            strideScale += (1-strideScale)*(1-exp(-dt/0.075))
+        }
+        let previous = current
+        current = present(pose,time:clock,now:now,snap:false)
+        current.expression = previous.expression.approaching(expression,dt:dt)
+        gaze += (look-gaze)*Float(1-exp(-dt/0.09))
+        current.gaze = pose == .groom ? .zero : gaze
+        let touching = intent.receptive || intent == .lounge || intent == .startle
+        current.touchPresence = previous.touchPresence+((touching ? 1.0 : 0.0)-previous.touchPresence)*(1-exp(-dt/0.09))
+        if intent == .play && (0.43...1.03).contains(age) { current.pounce = Float((age-0.43)/0.60) }
+        current.treatPoint = feeding?.point
+        return (center,current)
     }
 }

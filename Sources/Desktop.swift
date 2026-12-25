@@ -17,6 +17,7 @@ final class Sprite: NSView {
     let pet: Companion
     var cursor = CGPoint(x:-100,y:-100)
     var artwork: CGRect?
+    var landmarks: TouchLandmarks?
     var moment = Moment(pose:.idle,time:0,facingLeft:false)
     init(pet: Companion) {
         self.pet = pet
@@ -32,9 +33,9 @@ final class Sprite: NSView {
         defer { g.restoreGState() }
         g.clip(to:bounds)
         let rect = artwork ?? bounds
-        LiveCat.shared.draw(moment,in:g,rect:rect)
+        LiveCat.shared.draw(moment,in:g,rect:rect,capture:{ self.landmarks = TouchLandmarks(joints:$0) })
         g.translateBy(x:rect.minX,y:rect.minY)
-        CompanionSpace.protect(g,cursor:cursor,side:rect.width)
+        CompanionSpace.protect(g,cursor:cursor,side:rect.width,petting:moment.touchPresence)
     }
 }
 
@@ -261,7 +262,9 @@ final class Desktop {
                                    buttons:buttons,napAfter:pet.nap,centerTarget:transfer.door,
                                    companionTarget:target,interest:crossing ? .plain:focus,
                                    bed:pillow,autoRest:pet.autoRest && !crossing,
-                                   allowIdleWash:window.isVisible && !crossing)
+                                   allowIdleWash:window.isVisible && !crossing,
+                                   landmarks:sprite.landmarks,avoidControl:hint.frame,
+                                   socialEnabled:window.isVisible && !crossing)
         }
         let m = result.moment
         let snapshot = motion.snapshot
@@ -301,7 +304,7 @@ final class Desktop {
             let departed = (flight?.moment.edgeLeap ?? 0) < 0 && transfer.door != nil
             sprite.cursor = departed ? CGPoint(x:-1000,y:-1000) :
                 CGPoint(x:mouse.x-next.minX-offset.x,y:next.maxY-mouse.y-offset.y)
-            let clearance = crossingEdge ? 1 : CompanionSpace.opacity(cursor:sprite.cursor,side:size)
+            let clearance = crossingEdge ? 1 : CompanionSpace.opacity(cursor:sprite.cursor,side:size,petting:m.touchPresence)
             let alpha = clearance * (resting ? 0.83 : 1) * transfer.alpha
             if window.alphaValue != alpha { window.alphaValue = alpha }
             sprite.moment = m
@@ -310,7 +313,7 @@ final class Desktop {
         }
         let calm = m.pose == .idle || m.pose == .sleep || m.pose == .sit
         // Finish settling at animation cadence before throttling a still cat.
-        let settling = m.previous != nil || abs(snapshot.spin)>0.1 || m.scroll != .zero
+        let settling = snapshot.social.intent != .follow || m.previous != nil || abs(snapshot.spin)>0.1 || m.scroll != .zero
         schedule(settling || crossing || transfer.alpha<1 || !calm || m.trick != .none || m.hunt != .tracking || m.interest != .plain || t-lastChange < 0.62 ? 60 : (m.pose == .sleep ? 8 : 15))
     }
 }
@@ -486,6 +489,32 @@ final class MonaApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
         verify(desktop.window.ignoresMouseEvents && desktop.window.styleMask.contains(.nonactivatingPanel),"pointer passthrough")
         screenshot("Studio",studio.contentView!)
         Task { @MainActor in
+            // Send the same local request as the button. Exercise Stage,
+            // its time base and drawing without clicking through the overlay.
+            verify(pet.playStatus != nil,"Play frame clock")
+            pet.offerTreat()
+            let snackDeadline = ProcessInfo.processInfo.systemUptime+12
+            var placed = false, tapped = false, tasted = false, lookedUp = false
+            while ProcessInfo.processInfo.systemUptime < snackDeadline {
+                try? await Task.sleep(for:.milliseconds(45))
+                let m = pet.playMotion.displayMoment
+                if m.treatPoint != nil {
+                    if !placed { screenshot("Offered",studio.contentView!) }
+                    placed = true
+                    if m.pose == .left || m.pose == .right { tapped = true }
+                    if tapped && m.pose == .sniff && !tasted {
+                        tasted = true
+                        screenshot("Eating",studio.contentView!)
+                    }
+                } else if tasted && m.pose == .sit && pet.playMotion.isFeeding {
+                    lookedUp = true
+                }
+                if placed && !pet.playMotion.isFeeding { break }
+            }
+            verify(placed,"Play offers a treat")
+            verify(tapped,"Play reaches the treat")
+            verify(tasted,"Play eats after reaching")
+            verify(lookedUp && !pet.playMotion.isFeeding,"Play looks up and releases the feeding action")
             for (page, label) in [(1,"Actions"),(2,"Settings"),(3,"Interaction"),(4,"Tricks")] {
                 pet.page = page
                 try? await Task.sleep(for:.milliseconds(page == 3 ? 740:400))

@@ -35,6 +35,10 @@ final class Companion {
     // Keep the session when SwiftUI reconstructs the playfield after a tab
     // change. Never serialize pointer history or feed it into the desktop.
     @ObservationIgnored var playMotion = Motion()
+    // A request belongs to this Play session. Only the stage knows the
+    // current size, free space and location of the yarn.
+    @ObservationIgnored var treatRequested = false
+    func offerTreat() { treatRequested = true }
     var onStage = Pose.idle
     var playStatus: (snapshot: Motion.Snapshot, yaw: Double, time: Double)?
     var errorMessage: String?

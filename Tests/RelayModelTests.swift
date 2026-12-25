@@ -26,7 +26,8 @@ import Network
 
     static func exchange(from source: RelayModel, to target: RelayModel, manual: Bool) async throws {
         let screen = CGRect(x:0,y:0,width:1200,height:800)
-        let carry = Motion.Carry(stamina:manual ? 0.21 : 0.72,attention:0.64,phase:0.315,exhausted:manual)
+        let mood = MoodCarry(affection:0.84,irritation:manual ? 0.78 : 0.12,spaceRemaining:manual ? 8 : 0,wary:manual)
+        let carry = Motion.Carry(stamina:manual ? 0.21 : 0.72,attention:0.64,phase:0.315,exhausted:manual,mood:mood)
         let reverse = !source.host
         let start = CGPoint(x:reverse ? 37 : 1199,y:410)
         let entry = CGPoint(x:reverse ? 1199 : 1,y:410)
@@ -59,6 +60,7 @@ import Network
                 var adopted = Motion()
                 adopted.adopt(value)
                 let state = adopted.carry
+                try check(state.mood == mood,"mood changed during transfer")
                 try check(state.stamina == carry.stamina && state.attention == carry.attention &&
                           state.phase == carry.phase && state.exhausted == carry.exhausted,"durable state")
                 return

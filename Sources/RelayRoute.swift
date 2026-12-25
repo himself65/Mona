@@ -3,6 +3,7 @@ import Foundation
 /// Paired instances pass one ownership token over an ordered connection.
 /// Coordinates, screen contents, app identities and raw inputs stay local.
 struct RelayRoute {
+    private static let messageLimit = 2048
     private typealias Edge = DisplayEdge
     private enum Message: Codable {
         case request(epoch:UInt32,edge:Edge?,manual:Bool)
@@ -40,7 +41,7 @@ struct RelayRoute {
     mutating func summon() { if !here { summonRequested = true } }
 
     mutating func receive(_ data:Data, now:Double) {
-        guard data.count<=2048, let message = try? JSONDecoder().decode(Message.self,from:data) else { return }
+        guard data.count <= Self.messageLimit, let message = try? JSONDecoder().decode(Message.self,from:data) else { return }
         switch message {
         case let .request(number,edge,manual):
             guard here, number == epoch, leaving == nil else { return }
@@ -107,7 +108,9 @@ struct RelayRoute {
             entryPoint = nil; requestPoint = nil
         }
         if let current = path, current.incoming {
-            let f = current.sample(now)
+            // The local Motion still belongs to the previous visit on the
+            // arrival frame. Adopt the sender first, then use live updates.
+            let f = current.sample(now,mood:(output.arrival ?? carry).mood)
             output.frame = f
             output.door = current.edge.point(mouse,screen,size)
             output.alpha = now == current.start ? 0:1
@@ -127,6 +130,7 @@ struct RelayRoute {
             }
         }
         if let trip = leaving {
+            guard carry.valid else { return output }
             let pulledBack = now-lastInput<0.04 && hit.distance>32 && travel>3
             if !trip.manual && (resting || pulledBack) {
                 leaving = nil
@@ -150,10 +154,14 @@ struct RelayRoute {
             }
             guard let path else { return output }
             if now-path.start<path.duration {
-                output.frame = path.sample(now)
+                output.frame = path.sample(now,mood:carry.mood)
             } else {
-                epoch &+= 1
-                output.send = try? JSONEncoder().encode(Message.pass(epoch:epoch,edge:trip.edge.opposite,carry:carry))
+                // Retain ownership until a complete, acceptable token exists.
+                let next = epoch &+ 1
+                let token = Message.pass(epoch:next,edge:trip.edge.opposite,carry:carry)
+                guard let packet = try? JSONEncoder().encode(token), packet.count <= Self.messageLimit else { return output }
+                epoch = next
+                output.send = packet
                 here = false; leaving = nil; lastEdge = nil; self.path = nil
                 samples = 0; startPoint = nil
                 until = now+0.18
