@@ -8,7 +8,7 @@
 2. Account for the previous state’s stamina cost. A backward clock resets the simulation. For gaps over 300 ms, attribute 100 ms to the previous state and the remainder to rest.
 3. Handle Bed visits in `visitBed`. Otherwise combine sampled buttons, queued presses from `click` and `trigger`, and signed wheel deltas from `scroll`. Update gestures, sight and pursuit.
 4. `resolve` proposes a state, pose and animation time. A search, pounce or trick can override it. Hover reactions require a settled cat. `enter` commits state changes and handles cleanup.
-5. Update heading, gaze and stride. `present` returns a `Moment` with pose clocks and a blend weight between poses for [LiveCat](../Sources/LiveCat.swift).
+5. Update heading, gaze and stride. `present` returns a `Moment` with pose clocks and a blend weight for [LiveCat](../Sources/LiveCat.swift). When input interrupts a blend, preserve up to six layers of the visible pose, including gaze, gesture phase and heading. Metal blends the joints once per frame. The desktop keeps its active refresh rate until blending and turning finish.
 
 Inspect a frame with `snapshot`. For replay, copy the entire `Motion` value to preserve pending input, gesture history and timers.
 
@@ -61,9 +61,10 @@ These systems share the same clock and movement controller.
 
 | Feature | Behavior |
 | --- | --- |
-| Bed (`Den`) | `away → returning → settling → asleep → emerging → away`. A manual request or automatic rest at exhaustion pins Mona to the bed’s display. The trip can be canceled. Settling takes 1.2 s. Stamina recovers by 10 percentage points per second and she stays until recalled. Clicking the bed starts a 1.12 s stretch. Early recall defers automatic return until stamina reaches 47% again. |
+| Bed (`Den`) | `away → returning → settling → asleep → emerging → away`. A manual request or automatic rest at exhaustion pins Mona to the bed’s display. The trip uses a four-beat walk with a slower pace when tired. Stride length and cadence follow the distance traveled. She slows at the cushion, turns and lies down. The trip can be canceled. Settling takes 1.2 s. Stamina recovers by 10 percentage points per second and she stays until recalled. Clicking the bed starts a 1.12 s stretch. Early recall defers automatic return until stamina reaches 47% again. |
 | Sight (`Hunt`) | `tracking → checking → searching → spotted → tracking`. Rapid travel behind Mona within 145 ms can break eye contact. She scans from the last visible position until she sees the pointer again or 2.18 s elapse. A distant left click can start `pouncing`. The 550 ms jump lands on the near side of the target. |
-| Tricks (`Rhythm`) | Button events and polls count once per press. Holding a button freezes the paw mid-tap. Holds, chords and sequences of up to six presses trigger seven tricks. New presses interrupt tricks. Dragging, text selection, scrolling, exhaustion and Bed visits take priority. Wheel direction and speed control rolling. |
+| Tricks (`Rhythm`) | Button events and polls count once per press. Holding a button freezes the paw mid-tap. Holds, chords and sequences of up to six presses trigger seven tricks. New presses interrupt tricks. Dragging, text selection, scrolling, exhaustion and Bed visits take priority. |
+| Scrolling (`Wheel`) | Signed travel on each axis drives head and ear motion. A quick flick can lift the near paw once. Release eases the gaze back, ignoring system momentum events. Scrolling while asleep only opens the eyes and lifts the chin. |
 | Reactions (`Notice`) | React once after 160 ms of stable hover or 80 ms for an app switch. Brief signal loss does not replay the reaction. Text selection stays quiet until mouse-up. |
 
 [PointerContext](../Sources/PointerContext.swift) combines cursor shape with optional Accessibility hints. [ElementSense](../Sources/ElementSense.swift) allows one request at a time on a serial queue. During a Bed visit the desktop stops sampling both sources. The bed has a small, nonactivating wake button. The surrounding artwork lets clicks pass through.

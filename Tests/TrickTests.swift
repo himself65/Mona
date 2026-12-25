@@ -65,7 +65,10 @@ import Foundation
         motion.rest()
         let bed = CGPoint(x:805,y:90)
         check(update(0.32,home,bed).trick == .none && motion.snapshot.den == .returning,"return did not take priority")
-        for i in 1...240 {
+        let trip = motion.snapshot
+        let length = hypot(bed.x-trip.position.x,bed.y-trip.position.y)
+        let frames = Int(ceil(60*(length/trip.speedLimit+4)))
+        for i in 1...frames {
             let t=0.32+Double(i)/60
             if i%8==0 { motion.click(at:home,now:t) }
             check(update(t,home,bed).trick == .none,"sleep interrupted")

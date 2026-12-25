@@ -450,12 +450,9 @@ private final class Stage: NSView {
     override func rightMouseUp(with event:NSEvent) { localButton &= ~2 }
     override func otherMouseUp(with event:NSEvent) { localButton &= ~4 }
     override func scrollWheel(with event:NSEvent) {
-        guard event.momentumPhase.isEmpty else { return }
-        let vertical = event.scrollingDeltaY
-        let delta = abs(vertical) > abs(event.scrollingDeltaX) ? vertical : event.scrollingDeltaX
-        guard abs(delta) > 0.01 else { return }
+        guard let d = event.contentTravel, localButton == 0 else { return }
         cancelPreview()
-        pet.playMotion.scroll(delta:delta,now:ProcessInfo.processInfo.systemUptime)
+        pet.playMotion.scroll(delta:d.y,horizontal:d.x,now:ProcessInfo.processInfo.systemUptime)
     }
 }
 

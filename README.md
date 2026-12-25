@@ -19,7 +19,8 @@ The download is ad hoc signed and has no Apple notarization. macOS may block the
 ## Play
 
 - **Chase.** Draw two tight circles. Mona turns in place, loses her balance and takes a moment to recover. A distant click makes her crouch and pounce.
-- **Rest.** Choose **Go to Bed** for quiet time. At 18% energy she can also head home on her own. Click her bed to wake her.
+- **Scroll.** Mona watches the page move. A quick flick can make her reach for it once. If she is asleep, she just peeks. You can still choose **Roll** in **Play**.
+- **Rest.** Choose **Go to Bed** for quiet time. At 18% energy she can also head home on her own. She walks to her bed and slows down as she reaches it. Click her bed to wake her.
 - **Groom.** Leave the pointer still and Mona will wash her face and groom her coat before her first nap. Later she sometimes just wipes one ear. For the full routine anytime, choose **Groom** from the menu bar cat or the **Play** tab. **Settings → Nap after inactivity → Automatic** gives her time to finish.
 - **Explore.** In **Play**, throw the ball of yarn. In **Moves**, step through the animation frames or inspect the skeleton. The practice area has its own energy meter.
 

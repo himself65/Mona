@@ -44,6 +44,66 @@ import Metal
         print("Grooming: paw licks, both ear strokes, weight transfer, flank, haunch and seated finish")
     }
 
+    // At 60 Hz the first frame of an interruption must retain the preceding
+    // projection, including partial blends. Subsequent motion is unconstrained.
+    static func interruptions(_ gpu: KittenGPU) throws {
+        func joints(_ m: Moment) throws -> [SIMD4<Float>] {
+            let f = PoseSample(m)
+            let frame = SIMD4<Float>(m.pose.rigID, Float(m.pose.progress(m.time)), Float(m.yaw), 1)
+            let prior = SIMD4<Float>(m.previous?.rigID ?? -1, Float(m.previous?.progress(m.previousTime) ?? 0),
+                                     Float(m.blend), Float(m.spinSign))
+            return try gpu.image(frame, motion:f.motion, previous:prior, turning:Float(m.turnPhase), gaze:m.gaze,
+                                 pounce:m.pounce, trick:.init(f.action.y,f.action.z,f.action.w),
+                                 edgeLeap:m.edgeLeap, scroll:m.scroll, source:m.rigSource, side:8).1
+        }
+        let screen = CGRect(x:-1024,y:-720,width:2048,height:1440)
+        for short in [true,false] {
+            var cat = Motion(), previous = Moment(pose:.idle,time:0,facingLeft:true)
+            var checks = 0
+            for i in 0...(short ? 210:580) {
+                // Move mid-descent, or queue two taps while she cleans her flank.
+                let mouse = CGPoint(x:short && i >= 182 ? 450:0,y:0)
+                let mask = i == 552 || i == 557 ? 1:0
+                let m = cat.update(now:Double(i)/60, mouse:mouse, screen:screen, size:78, buttons:mask,
+                                   napAfter:short ? 4.3:Motion.automaticNap).moment
+                let wash = previous.pose == .sit && m.pose == .groom && previous.blend < 1
+                let move = previous.pose == .lie && m.pose != .lie && previous.blend < 1
+                let tap = previous.pose == .groom && m.pose == .left
+                let replay = previous.pose == .left && m.pose == .left && m.time < previous.time
+                if wash || move || tap || replay {
+                    let before = try joints(previous), after = try joints(m)
+                    for (a,b) in zip(before,after) {
+                        precondition(hypot(a.x-b.x,a.y-b.y) < 0.5, "Joint jumped at frame \(i)")
+                    }
+                    checks += 1
+                }
+                previous = m
+            }
+            precondition(checks == 2 && (short ? previous.pose.isGait : previous.pose == .left))
+        }
+        print("Continuous projections through interrupted sitting, lying down, grooming and repeated taps")
+    }
+
+    static func scrolling(_ gpu: KittenGPU) throws {
+        for yaw: Float in [-0.84,0.84] {
+            func joints(_ response: SIMD4<Float>) throws -> [SIMD4<Float>] {
+                try gpu.image(.init(Pose.idle.rigID,0,yaw,1),motion:.init(1,0,0,0),
+                              previous:.init(-1,0,1,1),scroll:response,side:32).1
+            }
+            let neutral = try joints(.zero)
+            let up = try joints(.init(0,0.75,0,0)), down = try joints(.init(0,-0.75,0,0))
+            let left = try joints(.init(-0.75,0,0,0)), right = try joints(.init(0.75,0,0,0))
+            precondition(up[26].y < neutral[26].y && neutral[26].y < down[26].y)
+            precondition(left[26].x < neutral[26].x && neutral[26].x < right[26].x)
+            let flick = try joints(.init(0,0.7,1,yaw < 0 ? 1:-1))
+            for foot in [13,17,21,25] {
+                if foot == (yaw < 0 ? 17:13) { precondition(flick[foot].z > 0.5) }
+                else { precondition(flick[foot] == neutral[foot]) }
+            }
+        }
+        print("Scroll gaze follows both axes, with three planted paws during a flick")
+    }
+
     static func main() throws {
         precondition(Set(Pose.allCases.map(\.rigID)) == Set((0..<24).map(Float.init)))
         let source = try String(contentsOfFile:"Renderer/Cat.metal",encoding:.utf8)
@@ -54,6 +114,8 @@ import Metal
         print("Metal device: \(device.name)")
         let gpu = try KittenGPU(source:source)
         try grooming(gpu)
+        try interruptions(gpu)
+        try scrolling(gpu)
         let side=96
         var pixels = [UInt8](repeating:0,count:side*side*4)
         let edge = frameBorder(side: side)

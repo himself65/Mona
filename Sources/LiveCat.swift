@@ -37,11 +37,29 @@ extension Pose {
     }
 }
 
+extension Moment {
+    /// Six vectors per outgoing body, in the order expected by poseRig.
+    var rigSource: [SIMD4<Float>] {
+        guard !source.isEmpty else { return [] }
+        var vectors = [SIMD4<Float>]()
+        vectors.reserveCapacity(source.count*6)
+        for s in source {
+            vectors.append(.init(s.pose.rigID, Float(s.pose.progress(s.time)), Float(s.yaw), Float(s.weight)))
+            vectors.append(s.motion)
+            vectors.append(s.look)
+            vectors.append(s.action)
+            vectors.append(.init(s.edge,Float(s.spin),0,0))
+            vectors.append(s.scroll)
+        }
+        return vectors
+    }
+}
+
 final class LiveCat {
     static let shared = LiveCat()
     typealias Vec = SIMD4<Float>
     private var gpu:KittenGPU?
-    private struct Frame:Hashable { let pose,motion,previous:Vec; let turning:Float; let gaze:SIMD3<Float>; let pounce,edgeLeap:Float; let trick:SIMD3<Float>; let side:Int }
+    private struct Frame:Hashable { let pose,motion,previous,scroll:Vec; let turning:Float; let gaze:SIMD3<Float>; let pounce,edgeLeap:Float; let trick:SIMD3<Float>; let side:Int }
     private var miniatures: [Frame:(CGImage,[Vec])] = [:]
     var ready:Bool { gpu != nil }
 
@@ -62,13 +80,13 @@ final class LiveCat {
         let frame = Frame(pose:Vec(m.pose.rigID,Float(t),Float(m.yaw),side>=288 ? 4:2),
                           motion:Vec(Float(m.strideScale),Float(m.lift),Float(m.bank),Float(m.confusion)),
                           previous:Vec(m.previous?.rigID ?? -1,Float(m.previous?.progress(m.previousTime) ?? 0),
-                                       Float(m.blend),Float(m.spinSign)),turning:Float(m.turnPhase),gaze:m.gaze,pounce:m.pounce,
+                                       Float(m.blend),Float(m.spinSign)),scroll:m.scroll,turning:Float(m.turnPhase),gaze:m.gaze,pounce:m.pounce,
                           edgeLeap:m.edgeLeap,trick:SIMD3(Float(m.trick.rawValue),Float(m.trickPhase),Float(m.trickSide)),side:side)
         let image:CGImage, joints:[Vec]
         do {
-            if let pair = miniatures[frame] { (image,joints) = pair }
+            if m.previous == nil, let pair = miniatures[frame] { (image,joints) = pair }
             else {
-                (image,joints) = try renderer.image(frame.pose,motion:frame.motion,previous:frame.previous,turning:frame.turning,gaze:frame.gaze,pounce:frame.pounce,trick:frame.trick,edgeLeap:frame.edgeLeap,side:side)
+                (image,joints) = try renderer.image(frame.pose,motion:frame.motion,previous:frame.previous,turning:frame.turning,gaze:frame.gaze,pounce:frame.pounce,trick:frame.trick,edgeLeap:frame.edgeLeap,scroll:frame.scroll,source:m.rigSource,side:side)
                 if rect.width <= 72 && m.previous == nil {
                     if miniatures.count >= 160 { miniatures.removeAll(keepingCapacity:true) }
                     miniatures[frame] = (image,joints)
@@ -319,7 +337,7 @@ final class LiveCat {
                 label(String(localized: "MEOW!"),27,charcoal)
             }
         case .sleep,.lie:
-            let amount = m.pose == .lie ? max(0,(t-0.82)/0.18):1
+            let amount = m.pose == .lie ? max(0,(t-0.82)/0.18) : max(0,1-1.8*Double(hypot(m.scroll.x,m.scroll.y)))
             for j in 0..<3 {
                 let k = (t+Double(j)/3).truncatingRemainder(dividingBy:1)
                 at(head.x+12+25*k+6*sin(k*6.28),head.y-49-77*k,0.12*sin(k*6.28),amount*(0.52+0.77*k)) {

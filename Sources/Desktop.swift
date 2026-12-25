@@ -1,6 +1,17 @@
 import SwiftUI
 import AVFAudio
 
+extension NSEvent {
+    /// Trackpad deltas are in points. Convert a wheel detent to roughly
+    /// one line. AppKit has already applied the user's scrolling preference.
+    var contentTravel: CGPoint? {
+        guard type == .scrollWheel, momentumPhase.isEmpty, phase != .cancelled else { return nil }
+        let unit: CGFloat = hasPreciseScrollingDeltas ? 1 : 12
+        let motion = CGPoint(x:scrollingDeltaX*unit,y:-scrollingDeltaY*unit)
+        return max(abs(motion.x),abs(motion.y)) > 0.01 ? motion : nil
+    }
+}
+
 @MainActor
 final class Sprite: NSView {
     let pet: Companion
@@ -146,12 +157,11 @@ final class Desktop {
     }
     func react(_ event:NSEvent) {
         let t = now
-        if !pet.relay.here || crossingEdge || resting || context.current.quiet || (studio != nil && event.window === studio) { return }
+        if !pet.relay.here || crossingEdge || resting || (context.current.quiet && event.type != .scrollWheel) || (studio != nil && event.window === studio) { return }
         switch event.type {
         case .scrollWheel:
-            let delta = abs(event.scrollingDeltaY) > abs(event.scrollingDeltaX) ? event.scrollingDeltaY : event.scrollingDeltaX
-            guard event.momentumPhase.isEmpty, abs(delta) > 0.01 else { return }
-            motion.scroll(delta:delta,now:t)
+            guard let d = event.contentTravel, NSEvent.pressedMouseButtons == 0 else { return }
+            motion.scroll(delta:d.y,horizontal:d.x,now:t)
         case .leftMouseDown:
             let point = event.window?.convertPoint(toScreen:event.locationInWindow) ?? event.locationInWindow
             motion.click(at:point,now:t)
@@ -299,7 +309,9 @@ final class Desktop {
             if !window.isVisible { window.orderFrontRegardless() }
         }
         let calm = m.pose == .idle || m.pose == .sleep || m.pose == .sit
-        schedule(crossing || transfer.alpha<1 || !calm || m.trick != .none || m.hunt != .tracking || m.interest != .plain || t-lastChange < 0.62 ? 60 : (m.pose == .sleep ? 8 : 15))
+        // Finish settling at animation cadence before throttling a still cat.
+        let settling = m.previous != nil || abs(snapshot.spin)>0.1 || m.scroll != .zero
+        schedule(settling || crossing || transfer.alpha<1 || !calm || m.trick != .none || m.hunt != .tracking || m.interest != .plain || t-lastChange < 0.62 ? 60 : (m.pose == .sleep ? 8 : 15))
     }
 }
 
@@ -503,9 +515,16 @@ final class MonaApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
             verify(desktop.sprite.moment.pose == .meow,"silent reaction")
             toggleBed()
             verify(pet.resting && desktop.bed.isVisible,"bed appears during return")
-            for _ in 0..<180 where pet.den != .asleep {
+            let walk = desktop.motion.snapshot
+            let remaining = hypot(walk.target.x-walk.position.x,walk.target.y-walk.position.y)
+            let timeout = remaining/max(1,walk.speedLimit) + 7
+            let deadline = ProcessInfo.processInfo.systemUptime + timeout
+            var walked = true
+            while pet.den != .asleep && ProcessInfo.processInfo.systemUptime < deadline {
+                if pet.den == .returning && desktop.motion.snapshot.pose != .walk { walked = false }
                 try? await Task.sleep(for:.milliseconds(100))
             }
+            verify(walked,"walk to bed without running")
             verify(pet.den == .asleep && !desktop.window.isVisible && desktop.bed.canWake,"one sleeping cat")
             screenshot("Bed",desktop.bed.artwork)
             pet.page = 0

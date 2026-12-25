@@ -804,7 +804,10 @@ float4 renderSample(float2 uv, constant Cat &c) {
 // Cross-fade the transforms before evaluating the surface. The paws, face and
 // tail stay connected even when the locomotion and gesture clocks differ.
 void crossfade(thread Cat &c,thread const Cat &prev,float a) {
-    float f=smoothstep(0.f,1.f,a);
+    // The controller already eased this weight. A second smoothstep here
+    // concentrates a short reaction into just two or three display frames.
+    float f=saturate(a);
+    if(f<.5f) c.pose=prev.pose;
     c.yaw=prev.yaw+f*atan2(sin(c.yaw-prev.yaw),cos(c.yaw-prev.yaw));
     c.arch=mix(prev.arch,c.arch,f); c.blink=mix(prev.blink,c.blink,f);
     c.voice=mix(prev.voice,c.voice,f); c.tilt=mix(prev.tilt,c.tilt,f);
@@ -823,7 +826,7 @@ void crossfade(thread Cat &c,thread const Cat &prev,float a) {
         c.wrist[j]=mix(prev.wrist[j],c.wrist[j],f);
         c.foot[j]=mix(prev.foot[j],c.foot[j],f);
     }
-    for(int j=0;j<7;j++) c.tail[j]=mix(prev.tail[j],c.tail[j],smoothstep(.037f*float(j),1.f,a));
+    for(int j=0;j<7;j++) c.tail[j]=mix(prev.tail[j],c.tail[j],f-.084f*float(j)*f*(1.f-f));
 }
 
 float4 project(float3 p,thread const Cat& c) {
@@ -1133,28 +1136,76 @@ inline float3 earTip(thread const Cat& c,float side) {
     return float3(side*(.289f+(.087f+.125f*fold)*height/.65f),.215f+height,-.418f*fold*height/.65f);
 }
 
+// The head follows the moving page. A strong flick lifts the near
+// forepaw after the gaze leads. Keep the other three contacts planted.
+inline void followScroll(thread Cat &c, float4 scroll) {
+    float x=scroll.x, y=scroll.y, lift=scroll.z, side=scroll.w;
+    float focus=min(1.f,length(scroll.xy));
+    if(c.pose==Sleep) {
+        // A sleeping cat can peek at the page without getting up.
+        c.earFlick+=.68f*focus;
+        c.blink-=.73f*focus;
+        c.head.y+=.18f*focus;
+        c.turn+=.32f*x;
+        c.bow+=.14f*y;
+        return;
+    }
+    float lean=.11f*x-.074f*side*lift;
+    c.turn+=.55f*x;
+    c.bow+=.46f*y+.04f*lift;
+    c.tilt-=.099f*x+.071f*side*lift;
+    c.head+=float3(lean,.123f*y-.033f*lift,.077f*focus);
+    c.shoulder+=float3(.52f*lean,.035f*y-.058f*lift,.035f*focus);
+    c.earFlick+=.56f*x+.32f*side*lift;
+    c.earFold-=.075f*focus;
+    c.blink*=1.f-.9f*focus;
+    if(lift>0.f) {
+        int i=side>0.f?1:0;
+        float3 wrist=c.wrist[i]+lift*float3(.065f*side+.146f*x,.526f+.19f*y,.445f+.074f*abs(x));
+        float pitch=.46f*lift+.21f*y*lift;
+        float3 toe=float3(.012f*side,.156f*sin(pitch),.156f*cos(pitch));
+        placePaw(c,i,wrist,toe,lift);
+    }
+}
+
+// Apply the original gesture and gaze to each layer before blending the
+// joints. An interrupted pounce or wash is not an ordinary standing pose.
+inline Cat samplePose(float4 p,float4 motion,float4 look,float4 action,float edge,float spin,float4 scroll) {
+    Cat c;
+    if(edge>=0.f) {
+        c=animate(Stand,p.y,p.z,1.f,0.f,0.f,0.f,1.f,0.f);
+        edgeArrival(c,saturate(edge));
+    } else if(action.x>=0.f) c=pounceRig(saturate(action.x),p.z);
+    else if(action.y>0.f) c=trickRig(int(action.y),saturate(action.z),p.z,action.w<0.f?-1.f:1.f,p.y);
+    else c=animate(int(p.x),p.y,p.z,motion.x,motion.y,motion.z,motion.w,spin,look.x);
+    if(any(scroll.xyz!=float3(0))) followScroll(c,scroll);
+    c.turn+=look.y; c.bow+=look.z; c.tilt+=look.w;
+    return c;
+}
+
 // One rig per frame. Read the very same joints back for contact shadows,
 // hand-drawn accents, and the inspector instead of fitting them to an image.
 kernel void poseRig(constant float4 *params [[buffer(0)]],device Cat &rig [[buffer(1)]],
                     device float4 *joints [[buffer(2)]],uint id [[thread_position_in_grid]]) {
     if(id!=0) return;
     float4 p=params[0], motion=params[1], prev=params[2];
-    Cat c;
-    if(params[5].x>=0.f) {
-        c=animate(Stand,p.y,p.z,1.f,0.f,0.f,0.f,1.f,0.f);
-        edgeArrival(c,saturate(params[5].x));
-    }
-    else if(params[4].x>=0.f) c=pounceRig(saturate(params[4].x),p.z);
-    else if(params[4].y>0.f) c=trickRig(int(params[4].y),saturate(params[4].z),p.z,params[4].w<0.f?-1.f:1.f,p.y);
-    else c=animate(int(p.x),p.y,p.z,motion.x,motion.y,motion.z,motion.w,prev.w,params[3].x);
-    if(prev.x>=0.f && prev.z<1.f) {
+    Cat c=samplePose(p,motion,params[3],params[4],params[5].x,prev.w,params[6]);
+    int count=int(params[5].y);
+    if(count>0) {
+        // Replay only the bounded, active mix at the last transition.
+        // This runs once per frame, never in the per-pixel distance field.
+        Cat from;
+        for(int i=0;i<count;++i) {
+            int k=7+i*6;
+            Cat layer=samplePose(params[k],params[k+1],params[k+2],params[k+3],params[k+4].x,params[k+4].y,params[k+5]);
+            if(i>0) crossfade(layer,from,params[k].w);
+            from=layer;
+        }
+        crossfade(c,from,prev.z);
+    } else if(prev.x>=0.f && prev.z<1.f) {
         Cat other=animate(int(prev.x),prev.y,p.z,motion.x,motion.y,motion.z,0.f,prev.w,params[3].x);
         crossfade(c,other,prev.z);
     }
-    // Late gaze adjustment in local space keeps paws and stride independent.
-    c.turn+=params[3].y;
-    c.bow+=params[3].z;
-    c.tilt+=params[3].w;
     c.quality=p.w;
     rig=c;
     joints[0]=project(c.head,c);

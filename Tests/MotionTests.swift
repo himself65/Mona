@@ -273,7 +273,9 @@ import Foundation
         for i in 1...7 { drag.step(11+Double(i)/60,Double(i)) }
         expect(drag.status.pose != .groom, "slow movement ignored")
         scroll.cat.scroll(delta:62,now:11.1)
-        expect(scroll.step(11.11).pose == .roll)
+        let watching = scroll.step(11.11)
+        expect(watching.pose == .sit && scroll.status.state == .interaction && watching.scroll.y > 0,
+               "scroll should interrupt the wash without standing up")
         home.cat.rest()
         let f = home.cat.update(now:11.1,mouse:.zero,screen:home.screen,size:home.size,buttons:0,
                                 bed:CGPoint(x:400,y:350))
@@ -415,6 +417,98 @@ import Foundation
         print("Passed \(combinations) speed/size/direction combinations, foot phase, braking, turns and timing")
     }
 
+    static func scrolling() {
+        for fps in [30,60,120] {
+            let hz = Double(fps)
+            for axis in 0...1 {
+                for sign: Float in [-1,1] {
+                    var peaks = [Float]()
+                    for speed in [24.0,1800.0] {
+                        var p = Trace()
+                        p.step(0)
+                        let origin = p.status.position
+                        var peak: Float = 0
+                        var reaches = 0, reaching = false
+                        let delta = Double(sign)*speed/hz
+                        for i in 1...Int(ceil(2.75*hz)) {
+                            let t = Double(i)/hz
+                            if i <= 2*fps {
+                                p.cat.scroll(delta:axis == 1 ? delta:0, horizontal:axis == 0 ? delta:0, now:t)
+                            }
+                            let m = p.step(t)
+                            let look = m.scroll[axis]*sign
+                            expect(m.pose == .idle && p.status.position == origin, "scroll moved the body at \(t)")
+                            expect(abs(m.scroll.x) <= 1 && abs(m.scroll.y) <= 1 && (0...1).contains(m.scroll.z))
+                            if t > 0.3 && t <= 2 {
+                                expect(p.status.state == .interaction && look > 0, "missing signed scroll at \(fps) Hz")
+                            }
+                            peak = max(peak,look)
+                            let up = m.scroll.z > 0.1
+                            if up && !reaching { reaches += 1 }
+                            if up { expect(abs(m.scroll.w) > 0, "no paw selected") }
+                            reaching = up
+                        }
+                        expect(reaches == (speed > 1000 ? 1:0), "\(reaches) reaches at \(speed) pt/s, \(fps) Hz")
+                        expect(p.status.state == .resting && p.cat.displayMoment.scroll.z == 0)
+                        expect(abs(p.cat.displayMoment.scroll[axis]) < 0.01, "scroll failed to settle")
+                        peaks.append(peak)
+                    }
+                    expect(peaks[1] > peaks[0], "a slow scroll and a flick had the same response")
+                }
+            }
+
+            // A single detent should only draw a glance. A flick can lift a paw.
+            for delta in [1.0,100.0] {
+                var tap = Trace()
+                tap.step(0)
+                tap.cat.scroll(delta:delta,now:1/hz)
+                var peak: Float = 0
+                for i in 1...fps {
+                    let m = tap.step(Double(i)/hz)
+                    expect(m.pose != .roll && m.scroll.y >= 0)
+                    peak = max(peak,m.scroll.z)
+                }
+                expect((peak > 0.9) == (delta == 100), "unexpected reach for a \(delta) pt impulse")
+            }
+
+            var dozing = Trace()
+            dozing.step(0)
+            expect(dozing.step(5).pose == .sleep)
+            dozing.cat.scroll(delta:125,now:5+1/hz)
+            for i in 1...fps {
+                let m = dozing.step(5+Double(i)/hz)
+                expect(m.pose == .sleep && m.scroll.z == 0)
+                if i == 2 { expect(m.scroll.y > 0) }
+            }
+            expect(dozing.cat.displayMoment.scroll == .zero)
+
+            // Preserve both axes and their signs when several events arrive between frames.
+            var p = Trace()
+            p.step(0)
+            p.cat.scroll(delta:120,horizontal:-90,now:0.5/hz)
+            p.cat.scroll(delta:-120,horizontal:90,now:0.5/hz)
+            for i in 1...fps {
+                let m = p.step(Double(i)/hz)
+                expect(p.status.state == .resting && m.scroll == .zero,
+                       "opposite scroll deltas did not cancel")
+            }
+            p = Trace(nap:15)
+            p.step(0)
+            expect(p.step(1.4).pose == .sit)
+            for i in 1...fps {
+                let t = 1.4+Double(i)/hz
+                let d = (i <= fps/2 ? 420.0 : -420.0)/hz
+                p.cat.scroll(delta:d,horizontal:-d,now:t)
+                let m = p.step(t)
+                expect(m.pose == .sit)
+                if i == fps/2 { expect(m.scroll.x < 0 && m.scroll.y > 0) }
+                if i == fps { expect(m.scroll.x > 0 && m.scroll.y < 0) }
+            }
+            expect(p.step(2.45,buttons:1).pose == .left, "scroll stole a click")
+        }
+        print("Passed signed scrolling, single reaches, reversal, cancellation and release at 30/60/120 Hz")
+    }
+
     static func interactions() {
         var p=Trace()
         p.step(0)
@@ -444,29 +538,6 @@ import Foundation
         expect(p.step(0.85).pose == .idle)
 
         for fps in [30,60,120] {
-            for dir in [-1.0,1.0] {
-                var total: [Double]=[]
-                for speed in [115.0,4800] {
-                    var q=Trace()
-                    q.step(0)
-                    var travel=0.0,prev=0.0
-                    for i in 1...fps*2 {
-                        let t=Double(i)/Double(fps)
-                        q.cat.scroll(delta:dir*speed/Double(fps),now:t)
-                        let m=q.step(t)
-                        expect(m.pose == .roll)
-                        let cycle=m.time/Pose.roll.clip.seconds
-                        let delta=cycle-prev
-                        travel += delta-delta.rounded()
-                        prev=cycle
-                    }
-                    total.append(travel*dir)
-                    expect(q.step(2.10).pose == .roll)
-                    for j in 7...42 {q.step(2+Double(j)/60)}
-                    expect(q.status.pose == .idle, "\(q.status)")
-                }
-                expect(total[0]>1.8 && total[1]>total[0]+2,"roll \(total)")
-            }
             // A pair of short swipes cannot qualify as sustained shaking.
             var q=Trace()
             q.step(0)
@@ -494,7 +565,7 @@ import Foundation
             expect(q.step(0.81).pose==pose, "\(pose) \(q.status)")
             expect(q.step(0.8+pose.clip.seconds*0.9).pose==pose)
         }
-        print("Passed click queue, holds, drag, chord, smooth bidirectional wheels, shaking and previews")
+        print("Passed click queue, holds, drag, chord, shaking and previews")
     }
 
     static func manualFall() {
@@ -617,6 +688,7 @@ import Foundation
     static func main() {
         gaits()
         interactions()
+        scrolling()
         manualFall()
         bounds()
         fatigue()

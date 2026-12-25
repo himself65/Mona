@@ -112,12 +112,31 @@ enum Trick: Int, CaseIterable {
     }
 }
 
+/// One layer of the actual on-screen pose. Capturing the channels separately
+/// lets an interruption continue a half-finished turn, blink, or paw stroke.
+struct PoseSample: Hashable {
+    let pose: Pose
+    var time: Double
+    let weight, yaw, spin: Double
+    let motion, look, action, scroll: SIMD4<Float>
+    let edge: Float
+    init(_ m: Moment) {
+        pose = m.pose; time = m.time; weight = m.blend; yaw = m.yaw; spin = m.spinSign
+        motion = .init(Float(m.strideScale),Float(m.lift),Float(m.bank),Float(m.confusion))
+        look = .init(Float(m.turnPhase),m.gaze.x,m.gaze.y,m.gaze.z)
+        action = .init(m.pounce,Float(m.trick.rawValue),Float(m.trickPhase),Float(m.trickSide))
+        scroll = m.scroll
+        edge = m.edgeLeap
+    }
+}
+
 struct Moment {
     var pose: Pose
     var time: Double
     var facingLeft: Bool
     /// Radians from front (down-screen). Positive turns toward screen right.
     var yaw: Double = 0
+    var source: [PoseSample] = []
     var previous: Pose? = nil
     var previousTime: Double = 0
     var blend: Double = 1
@@ -132,6 +151,8 @@ struct Moment {
     var emphasis: Double = 0
     /// Local head yaw, pitch and roll, in radians.
     var gaze = SIMD3<Float>.zero
+    /// Signed horizontal and vertical attention, paw lift, and leading side.
+    var scroll = SIMD4<Float>.zero
     var edgeLeap: Float = -1
     var edgeHeight: Double = 0
     var pounce: Float = -1
@@ -360,6 +381,9 @@ struct Motion {
 
     private var den = Den.away
     private var denSince = 0.0
+    // Pick a pace once. Recovering a little energy on the way home
+    // should never make the last few steps turn into a chase.
+    private var wearyReturn = false
     private var restRequested = false
     private var recallRequested = false
     private var restArmed = true
@@ -374,7 +398,7 @@ struct Motion {
     }
 
     private mutating func visitBed(_ bed:CGPoint, now:Double, mouse:CGPoint, screen:CGRect, size:Double,
-                                   dt:Double, elapsed:Double, snap:Bool, gap:Bool, automatic:Bool) -> Bool {
+                                   dt:Double, elapsed:Double, snap:Bool, automatic:Bool) -> Bool {
         if stamina>=0.47 { restArmed = true }
         if recallRequested {
             recallRequested = false
@@ -393,6 +417,9 @@ struct Motion {
             restRequested = false
             restArmed = false
             den = .returning
+            wearyReturn = exhausted
+            pursuit = Pursuit()
+            lift = 0
             wash = nil
             denSince = now
             reaction = nil; wake = nil; cue = nil; paw = nil; clickPoint = nil
@@ -418,11 +445,16 @@ struct Motion {
         // a large cat on a narrow display must still be able to reach its bed.
         let l = screen.insetBy(dx:min(size,screen.width)/2,dy:min(size,screen.height)/2)
         let goal = CGPoint(x:bound(bed.x,l.minX,l.maxX),y:bound(bed.y,l.minY,l.maxY))
-        pursue(goal,in:screen,size:size,now:now,dt:dt,snap:snap,gap:gap,hold:false,busy:true,
-               centerTarget:goal,companionTarget:nil)
+        if den == .returning && !snap {
+            pursuit.walkHome(&center, goal:goal, size:size, weary:wearyReturn, age:now-denSince, dt:dt)
+            if let direction = pursuit.heading { heading = direction }
+            lastTravel = now
+        } else {
+            center = goal
+        }
         bodyVelocity = snap || elapsed<=0 ? .zero :
             CGPoint(x:(center.x-previous.x)/elapsed,y:(center.y-previous.y)/elapsed)
-        if den == .returning && distance(center,goal)<0.7 && pursuit.speed<8 {
+        if den == .returning && (snap || !pursuit.active) {
             den = .settling
             denSince = now
         }
@@ -438,8 +470,13 @@ struct Motion {
         switch den {
         case .returning:
             enter(exhausted ? .fatigued : .locomotion,now)
-            pose = pace(size)
-            advance(pose,distance:distance(previous,center),size:size,dt:dt)
+            pose = .walk
+            // Keep each planted paw fixed to the ground even in the final
+            // half step. Use the rig's walking stride, never the chase clock.
+            let pace = pursuit.speed/max(1,pursuit.limit)
+            strideScale = 0.80 + (wearyReturn ? 0.20 : 0.35)*pace
+            let stride = size*Self.walkLength/3.86*strideScale
+            phase = (phase+distance(previous,center)/stride).truncatingRemainder(dividingBy:1)
             clock = phase * pose.clip.seconds
         case .settling:
             enter(.resting,now)
@@ -458,6 +495,9 @@ struct Motion {
         if den.occupied { lift = 0; strideScale = 1 }
         orient(goal,now:now,dt:dt,next:pose,snap:snap,facingTarget:den.occupied ? facing:nil)
         current = present(pose,time:clock,now:now,snap:snap)
+        if den == .returning {
+            current.gaze.y = wearyReturn ? -0.17 : -0.08
+        }
         return true
     }
 
@@ -726,17 +766,15 @@ struct Motion {
     private var awaySince: Double?
     private var current = Moment(pose:.idle, time:0, facingLeft:true, yaw:-0.68)
     private var began = 0.0
-    private var transition: (pose: Pose, time: Double, duration: Double)?
+    private var transition: (source: [PoseSample], start: Double, duration: Double)?
 
     init() {}
 
     /// Signed scroll distance, in points. Keep several deltas between refreshes.
-    mutating func scroll(delta: Double, now: Double) {
-        guard den == .away, delta.isFinite, now.isFinite, abs(delta) > 0.001, reaction?.pose != .dizzy else { return }
-        if cue?.pose == .groom { cue = nil }
-        rhythm.clear()
-        wheel.add(delta, now)
-        activity = now
+    mutating func scroll(delta: Double, horizontal: Double = 0, now: Double) {
+        guard den == .away, delta.isFinite, horizontal.isFinite, now.isFinite,
+              max(abs(delta),abs(horizontal)) > 0.01, reaction?.pose != .dizzy else { return }
+        wheel.add(.init(horizontal,delta), now, pose:current.pose)
     }
 
     mutating func trigger(_ pose: Pose, now: Double, duration: Double, pointer: CGPoint? = nil) {
@@ -865,23 +903,31 @@ struct Motion {
         frame = (now,mouse,bounds)
         if let bed, bed.x.isFinite, bed.y.isFinite {
             if visitBed(bed,now:now,mouse:mouse,screen:bounds,size:width,dt:dt,elapsed:rawDt,
-                        snap:changedScreen,gap:gap,automatic:autoRest && mask == 0) {
+                        snap:changedScreen,automatic:autoRest && mask == 0) {
                 return (center,current)
             }
         } else if den != .away { den = .away; activity = now }
         let dist = distance(mouse,anchor)
-        let sleeping = current.pose == .sleep || (current.pose == .lie && notice.active != .minimize)
+        // Until the chin is down, an interrupted descent reverses from
+        // the current height. Wake starts fully curled and would pull her down.
+        let descending = current.pose == .lie && notice.active != .minimize
+        let sleeping = current.pose == .sleep || descending
+        let earlyDescent = descending && current.time < 0.73*Pose.lie.clip.seconds
         let threshold = bound(width*0.07,5,7)
         let moved = dist > threshold
         if moved {
             // A seated cat waits for the delayed destination to leave its
             // resting radius before it starts to get up.
-            activity = current.pose == .sit ? now-1.001 : now
+            activity = current.pose == .sit || earlyDescent ? now-1.001 : now
             anchor = mouse
         } else if napAfter != Self.automaticNap && current.pose == .sit && dist>2.25 && hypot(travel.x,travel.y)>0.4 {
             // Watch small adjustments without standing up or starting a nap
             // midway through the gesture.
             activity = max(activity,now-1.001)
+        }
+        if wheel.hasInput {
+            if cue?.pose == .groom { cue = nil }
+            rhythm.clear()
         }
         if let cue {
             if cue.pose == .groom && (moved || mask & 7 != 0 || (changedScreen && !initial)) {
@@ -932,8 +978,9 @@ struct Motion {
         let playing = rhythm.active != .none
         if playing { paw = nil; taps.removeAll(keepingCapacity:true) }
         let userAction = hit != nil || dragging || cue != nil || sight.phase == .pouncing || playing
-        let roll = wheel.tick(now, dt, blocked:userAction || reaction?.pose == .dizzy)
-        let busy = (userAction || roll != nil) && reaction?.pose != .dizzy
+        let scrollPose = wheel.tick(now, dt, yaw:yaw, blocked:userAction || moved ||
+                                    quietPress || reaction?.pose == .dizzy)
+        let busy = (userAction || scrollPose != nil) && reaction?.pose != .dizzy
         // The pointer is an input to gesture detection and waking. Its
         // speed is never used as Mona's own speed or stride clock.
         if !changedScreen && !gap && dt > 0 {
@@ -943,13 +990,13 @@ struct Motion {
         }
         let speed = hypot(velocity.x,velocity.y)
         if busy {
-            activity = now
+            if scrollPose != .sleep { activity = scrollPose == .sit ? now-1.001 : now }
             // Measure cumulative movement from the start of the demonstration.
             if cue?.pose != .groom { anchor = mouse }
             wake = nil; reaction = nil; shake = Shake(); orbit.clear()
             pivot = -100; brake = -100
         } else if !changedScreen {
-            if sleeping && moved && wake == nil && reaction == nil {
+            if sleeping && !earlyDescent && moved && wake == nil && reaction == nil {
                 wake = (now,previous,dist > 26 || (dist > 8 && speed > 260),0)
             }
             if quietPress {
@@ -978,7 +1025,7 @@ struct Motion {
                hold:freeze || waiting,busy:busy || searching,centerTarget:exact,
                companionTarget:waiting ? center : companionTarget)
         var decision = resolve(now:now,size:width,napAfter:napAfter,allowIdleWash:allowIdleWash,
-                               hit:hit,roll:roll,waking:waking)
+                               hit:hit,scrollPose:scrollPose,waking:waking)
         if sight.phase == .pouncing {
             decision = Transition(.interaction,.both,sight.progress*Pose.both.clip.seconds)
         } else if searching {
@@ -1043,7 +1090,7 @@ struct Motion {
         if wash != nil && napAfter == Self.automaticNap { activity = now-1.001 }
         if next == .groom, let cue { groomReady = cue.start + 60 }
         current = present(next, time:clock, now:now, snap:changedScreen)
-        let engaged = (state == .resting || notice.active != .plain) && next != .lie && next != .groom
+        let engaged = (state == .resting || (scrollPose != nil && scrollPose != .sleep) || notice.active != .plain) && next != .lie && next != .groom
         var wanted = SIMD3<Float>.zero
         if engaged, companionTarget != nil {
             // The head follows movements smaller than the first step. Keep a
@@ -1051,6 +1098,7 @@ struct Motion {
             wanted.x = Float(0.19 * bound((mouse.x-center.x)/width,-1,1))
             wanted.y = Float(0.27 * bound((mouse.y-center.y)/width,-1,1))
         }
+        if scrollPose != nil { current.scroll = wheel.response }
         current.hunt = sight.phase
         current.huntTime = sight.progress
         current.trick = rhythm.active
@@ -1151,7 +1199,7 @@ struct Motion {
     /// Resolve from the previous state and the current observations without
     /// side effects. Only enter() commits the result and releases old locks.
     private func resolve(now: Double, size: Double, napAfter: Double, allowIdleWash: Bool,
-                         hit: (Pose,Double)?, roll: Double?,
+                         hit: (Pose,Double)?, scrollPose: Pose?,
                          waking: Double?) -> Transition {
         if let r = reaction {
             return Transition(r.pose == .dizzy ? .dizzy : .interaction, r.pose, now-r.start)
@@ -1159,7 +1207,7 @@ struct Motion {
         if dragging { return Transition(.interaction,.yarn) }
         if let hit { return Transition(.interaction,hit.0,hit.1) }
         if let cue { return Transition(.interaction,cue.pose,now-cue.start) }
-        if let roll { return Transition(.interaction,.roll,roll) }
+        if let scrollPose { return Transition(scrollPose == .sleep ? .sleeping : .interaction,scrollPose) }
         if now < recoveryEnd {
             return Transition(.recovering,pace(size))
         }
@@ -1253,12 +1301,14 @@ struct Motion {
         return .creep
     }
 
+    private static let walkLength = 1.16
+
     private mutating func advance(_ pose: Pose, distance: Double, size: Double, dt: Double) {
         guard dt > 0 else { return }
         let length: Double, reachRate: Double, maxRate: Double
         switch pose {
         case .creep: (length,reachRate,maxRate) = (0.80,0.95,2.15)
-        case .walk: (length,reachRate,maxRate) = (1.16,2.4,3.5)
+        case .walk: (length,reachRate,maxRate) = (Self.walkLength,2.4,3.5)
         case .trot: (length,reachRate,maxRate) = (1.88,2.65,3.85)
         case .run: (length,reachRate,maxRate) = (2.76,2.9,4.6)
         default: (length,reachRate,maxRate) = (3.45,3.1,4.6)
@@ -1316,6 +1366,30 @@ struct Motion {
         private(set) var heading: Double?
         private var peak = 0.0
         private var lastBrake = -100.0
+
+        /// The bed is a known destination. Face it first, accelerate into
+        /// a four-beat walk, then shorten the stride as the pillow approaches.
+        mutating func walkHome(_ center: inout CGPoint, goal: CGPoint, size: Double,
+                               weary: Bool, age: Double, dt: Double) {
+            self.goal = goal
+            let dx = goal.x-center.x, dy = goal.y-center.y
+            gap = hypot(dx,dy)
+            limit = size*(weary ? 0.59 : 0.76)
+            let departure = smooth((age-0.12)/0.32)
+            let arrival = sqrt(min(1,gap/(0.36*size)))
+            let step = min(gap, limit*departure*arrival*dt)
+            let fraction = step/max(1e-8,gap)
+            center.x += dx*fraction
+            center.y += dy*fraction
+            gap -= step
+            active = gap > 0.0001
+            if active { heading = atan2(dx,-dy) }
+            speed = active && dt>0 ? step/dt : 0
+            velocity = .zero
+            if !active { center = goal }
+            // Seed a fresh pursuit at this point if the trip is cancelled.
+            mean = center; evidence = center; courseOrigin = center; perceived = center
+        }
 
         private mutating func delayed(_ time:Double) -> CGPoint {
             while samples.count >= 2 && samples[1].time <= time { samples.removeFirst() }
@@ -1539,7 +1613,9 @@ struct Motion {
         } else {
             let steps = max(1,Int(ceil(dt*160)))
             let h = dt/Double(steps)
-            let maxSpin = orbiting ? min(7.0,orbit.rate*0.77) : 17.0
+            let settling = idle > 0.5 && next == .idle && !pursuit.active && sight.phase == .tracking
+            let maxSpin = den.occupied ? 3.8 : den == .returning ? 8.0 :
+                orbiting ? min(7.0,orbit.rate*0.77) : (settling ? 5.8 : 17.0)
             for _ in 0..<steps {
                 var diff = angle(aim-yaw)
                 if orbiting {
@@ -1560,30 +1636,63 @@ struct Motion {
     }
 
     private mutating func present(_ next: Pose, time: Double?, now: Double, snap: Bool) -> Moment {
-        if next != current.pose || snap {
+        // A queued tap, or selecting Groom twice, can rewind the same
+        // non-looping clip. The pose identifier alone misses that boundary.
+        let replay = next == current.pose && (next.paw || next == .groom)
+            && (time.map { $0 + 0.01 < current.time } ?? false)
+        if next != current.pose || replay || snap {
             let old = current.pose
+            let leavingWash = current.source.contains { $0.pose == .groom }
             let duration: Double
-            if next.paw || next == .pivot || next == .brake { duration = 0.065 }
-            else if next == .wake || old == .lie && next == .sleep { duration = 0.060 }
-            else if next == .sit { duration = old == .idle ? 0.34 : 0.19 }
-            else if next.isGait { duration = old.isGait ? 0.11 : 0.13 }
+            if den == .returning && next == .walk { duration = old.atRest ? 0.30 : 0.18 }
+            else if old == .groom {
+                duration = next.paw ? 0.18 : 0.24
+            } else if next == .groom {
+                duration = old == .sit ? 0.22 : 0.30
+            } else if next.paw {
+                duration = old.atRest ? 0.145 : (old.paw ? 0.09 : 0.075)
+            } else if next == .pivot || next == .brake { duration = 0.12 }
+            else if next == .wake { duration = old == .lie ? 0.16 : 0.080 }
+            else if old == .lie && next == .sleep { duration = 0.10 }
+            else if next == .sit { duration = old == .idle ? 0.34 : 0.20 }
+            else if next.isGait { duration = leavingWash ? 0.21 : (old.isGait ? 0.11 : 0.13) }
             else if next == .dizzy || next == .purr { duration = 0.10 }
             else { duration = 0.17 }
-            // Rapid movement can pass through several thresholds in the first
-            // 100 ms. Keep the dominant source of a still-incomplete dissolve.
+            // An accelerating cat can pass through four gaits while
+            // getting up. Do not restart that rise at each speed threshold.
             if snap { transition = nil }
-            else if current.blend < 0.4, let p = current.previous, p != next {
-                transition = (p,current.previousTime,duration)
-            } else { transition = (old,current.time,duration) }
+            else if !(leavingWash && old.isGait && next.isGait) {
+                // Carry the pose that was actually visible instead of
+                // picking the nearest clip during rapid changes of direction.
+                var layers = current.source
+                if layers.isEmpty || current.blend > 0.001 { layers.append(PoseSample(current)) }
+                // Keep input bursts bounded even if a new cue arrives every frame.
+                if layers.count > 6 {
+                    var least = 0, remaining = 1.0, minimum = 1.0
+                    for i in layers.indices.reversed() {
+                        let share = remaining * (i == 0 ? 1 : layers[i].weight)
+                        if share < minimum { minimum = share; least = i }
+                        remaining -= share
+                    }
+                    layers.remove(at:least)
+                }
+                transition = (layers,now,duration)
+            }
             began = now
         }
         let age = max(0,now-began)
         var result = Moment(pose:next,time:max(0,time ?? age),facingLeft:sin(yaw)<0,yaw:yaw)
-        if let t = transition, age < t.duration {
-            result.previous = t.pose
-            let finish = t.time+age
-            result.previousTime = t.pose.clip.loop ? finish : min(t.pose.clip.seconds,finish)
-            result.blend = smooth(age/t.duration)
+        if let t = transition, now-t.start < t.duration, let previous = t.source.last {
+            result.source = t.source
+            result.previous = previous.pose
+            result.previousTime = previous.time
+            result.blend = smooth((now-t.start)/t.duration)
+            // Keep feet on the same distance clock when changing gaits.
+            // For a cut-off gesture preserve the exact pose at release.
+            if previous.pose.isGait && next.isGait && age > 0 {
+                result.previousTime = previous.pose.clip.seconds * result.time / next.clip.seconds
+                result.source[result.source.count-1].time = result.previousTime
+            }
         } else { transition = nil }
         result.strideScale = strideScale
         result.lift = lift
@@ -1731,40 +1840,53 @@ struct Motion {
         }
     }
 
+    /// Follow the content with the head and ears. One deliberate flick
+    /// can lift a paw. A long scroll never turns into a string of swats.
     private struct Wheel {
-        var last = -100.0
-        var amount = 0.0
-        var rate = 0.0
-        var frequency = 0.0
-        var turns = 0.0
-        var travel = 0.0
-        var direction = 1.0
-        var active = false
+        private var last = -Double.infinity
+        private var pending = SIMD2<Double>.zero
+        private var velocity = SIMD2<Double>.zero
+        private var look = SIMD2<Double>.zero
+        private var posture = Pose.idle
+        var hasInput: Bool { pending != .zero }
+        private var reach: (start: Double, side: Float)?
+        private(set) var response = SIMD4<Float>.zero
 
-        mutating func add(_ delta: Double,_ now: Double) {
-            if now-last > 0.65 { self = Wheel() }
-            active=true
-            direction = delta<0 ? -1 : 1
-            last=now
-            amount += min(abs(delta),600)
+        mutating func add(_ delta: SIMD2<Double>, _ now: Double, pose: Pose) {
+            if now-last > 0.62 {
+                self = Wheel()
+                posture = pose == .sleep ? .sleep : (pose.atRest ? .sit : .idle)
+            }
+            if now-last > 0.32, let reach, now-reach.start > 0.72 { self.reach = nil }
+            last = now
+            pending += delta.clamped(lowerBound:.init(repeating:-600), upperBound:.init(repeating:600))
         }
-        mutating func tick(_ t: Double,_ dt: Double,blocked: Bool) -> Double? {
-            guard active else { return nil }
-            if blocked || t-last>0.80 { self = Wheel(); return nil }
-            let moving = t-last < 0.16
-            let h=max(1.0/240,dt)
-            rate += (amount/h-rate)*(1-exp(-h/0.14))
-            amount = 0
-            let target = direction * (1.15+1.85*smooth((rate-250)/4250))
-            let before = turns
-            frequency += (target-frequency)*(1-exp(-h/0.070))
-            if !moving { frequency = direction*3.3 }
-            turns += frequency*h; travel += abs(frequency)*h
-            if !moving && floor(before) != floor(turns) && travel>0.60 {
+
+        mutating func tick(_ now: Double, _ dt: Double, yaw: Double, blocked: Bool) -> Pose? {
+            guard last.isFinite else { return nil }
+            let quiet = now-last
+            if blocked || quiet > 0.62 || (!hasInput && velocity == .zero && look == .zero) {
                 self = Wheel()
                 return nil
             }
-            return (turns-floor(turns))*Pose.roll.clip.seconds
+            // Signed samples cancel before filtering. Short impulses decay
+            // without a forced final turn when the user lifts a finger.
+            let h = max(dt,1.0/240)
+            let retain = exp(-h/0.105)
+            velocity = velocity*retain + pending*((1-retain)/h)
+            pending = .zero
+            let speed = hypot(velocity.x,velocity.y)
+            let target = velocity / (280+speed)
+            look += (target-look)*(1-exp(-h/0.069))
+            if posture != .sleep && reach == nil && speed > 660 && quiet < 0.10 {
+                // Choose the near foreleg once, even if the gesture reverses.
+                reach = (now, sin(yaw) < 0 ? 1 : -1)
+            }
+            let age = now-(reach?.start ?? now)
+            let lift = smooth((age-0.045)/0.18)*(1-smooth((age-0.25)/0.26))
+            let settle = 1-smooth((quiet-0.34)/0.28)
+            response = .init(Float(look.x*settle),Float(look.y*settle),Float(lift),reach?.side ?? 0)
+            return posture
         }
     }
 
