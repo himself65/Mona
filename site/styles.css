@@ -1,0 +1,202 @@
+@font-face {
+  font-family: Nunito;
+  src: url("assets/nunito.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 200 1000;
+  font-display: swap;
+}
+:root {
+  --ink: #30241f;
+  --paper: #fff9ef;
+  --muted: #6d5b4f;
+  --line: #e2d5c1;
+  --gold: #ffcf55;
+  color: var(--ink);
+  background: var(--paper);
+  font: 650 1rem/1.55 Nunito, ui-rounded, system-ui, sans-serif;
+  scroll-behavior: smooth;
+  scroll-padding-top: 40px;
+}
+* {box-sizing: border-box}
+body,h1,h2,p,figure {margin: 0}
+button,a {color: inherit; -webkit-tap-highlight-color: transparent; touch-action: manipulation}
+button {background: transparent; border: none; padding: 0; font: inherit; cursor: pointer}
+a {text-decoration-thickness: 1px; text-underline-offset: 4px}
+a:hover {text-decoration-thickness: 2px}
+:focus-visible {outline: 3px solid #8c4bad; outline-offset: 5px}
+button, .button, nav a {transition: transform .2s, background .2s, box-shadow .2s}
+button:active, .button:active {transform: scale(.96)}
+svg {display:block; stroke:currentColor; fill:none; stroke-width:2.25; stroke-linecap:round; stroke-linejoin:round}
+::selection {background: #ffdd84}
+.wrap {width: min(86%, 1150px); margin-inline: auto}
+.sr {position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%)}
+header, .logo, nav, .git, .actions, .button, .meta, .switch, .tricks, footer {
+  display: flex;
+  align-items: center;
+}
+header, footer {justify-content: space-between}
+header {padding-top: 27px}
+.logo, nav a, .button {text-decoration: none}
+.logo {gap: 8px; font-size: 29px; letter-spacing: -.055em; font-weight: 1000}
+.logo img {margin-left: -5px}
+nav {gap: 42px; font-weight: 850}
+nav a:hover {transform: translateY(-2px)}
+.git {gap: 5px}
+.git svg {width: 15px}
+.hero {
+  display: grid;
+  grid-template-columns: 51% 49%;
+  align-items: center;
+  min-height: clamp(610px, calc(93svh - 80px), 805px);
+  padding: 48px 0 70px;
+}
+.intro {z-index: 1; padding-left: 3%}
+h1 {
+  font-size: clamp(96px, 12.2vw, 170px);
+  font-weight: 1000;
+  line-height: .97;
+  letter-spacing: -.050em;
+  width: fit-content;
+  margin: 0 0 .1em -.045em;
+  position: relative;
+}
+h1 svg {position: absolute; width: .35em; right: -.32em; top: -.015em; stroke: #ef9b22; stroke-width: 8}
+h2 {font-size: clamp(34px, 4vw, 56px); line-height: 1.13; letter-spacing: -.04em; font-weight: 950}
+.intro h2 {font-size: clamp(26px, 2.65vw, 38px); letter-spacing: -.03em; margin-bottom: 16px}
+.intro p {max-width: 410px; width: 90%; font-size: clamp(17px, 1.45vw, 20px); color: var(--muted); text-wrap: pretty}
+.actions {gap: 14px; margin: 34px 0 17px}
+.button {
+  border-radius: 100px;
+  background: #fffcf6;
+  padding: 0 23px;
+  min-height: 59px;
+  font-size: 17px;
+  font-weight: 900;
+  letter-spacing: -.025em;
+  gap: 8px;
+  border: 1.5px solid var(--line);
+  white-space: nowrap;
+  justify-content: center;
+}
+.button.primary {background: var(--ink); border-color: var(--ink); color: white}
+.button svg {width: 20px}
+.button small {color: var(--muted); font-size: 13px; font-weight: 750; font-variant-numeric: tabular-nums}
+.meta {color: var(--muted); font-size: 14px; gap: 9px; font-weight: 700}
+.stage {text-align: center; position: relative}
+.sun {
+  position: relative;
+  width: min(90%, 480px);
+  margin: auto;
+  background: linear-gradient(162deg,#ffec9b 3%,#ffd666 54%,#ffb54a);
+  aspect-ratio: 1;
+  border-radius: 50%;
+}
+.sky {position: absolute; inset: 0; width: 100%; overflow: visible; pointer-events: none}
+.trail {stroke-width: 3; stroke-dasharray: 5 9}
+.cursor {stroke: white; stroke-width: 3.5; fill: var(--ink); transform: translate(123px,206px) rotate(54deg) scale(1.15); filter: drop-shadow(0 3px 1px #56341440)}
+#cat {position: absolute; inset: 6% 14% 6% 20%; border-radius: 45%; cursor: pointer; touch-action: manipulation}
+#cat img {pointer-events: none; position: absolute; top: 50%; left: 50%; width: 178%; height: auto; transform: translate(-47%, -50%); user-select: none; -webkit-user-drag: none}
+.tricks {margin: 24px auto 0; justify-content: center; gap: 8px}
+.tricks button, .switch button {
+  font-size: 16px;
+  font-weight: 850;
+  padding: 9px 19px;
+  border-radius: 40px;
+  letter-spacing: -.02em;
+}
+.tricks button {background: #fffcf7; border: 1px solid var(--line); box-shadow: 0 3px #ecdcc5}
+.tricks button.active, .tricks button:active {background: var(--gold); box-shadow: 0 1px #c79729; border-color: #eeb93f; transform: translateY(2px)}
+@media (hover: hover) {
+  .button:hover {transform: translateY(-3px); box-shadow: 0 7px 16px #6748091b}
+  .button.primary:hover {background: #493830}
+  .tricks button:not(.active):hover {transform: translateY(-2px); background: #fff0c3}
+  .switch button[aria-pressed=false]:hover {background: #efdfc9}
+}
+.demo {text-align: center; border-top: 1px solid var(--line); padding: clamp(60px,7vw,104px) 0 0}
+.switch {background: #f5ebda; padding: 5px; width: fit-content; margin: 30px auto 19px; border-radius: 99px}
+.switch button {min-width: 108px}
+.switch [aria-pressed=true] {color: white; background: var(--ink)}
+figure {position: relative; margin: auto; max-width: 990px}
+#demo {width: 100%; height: auto; display: block; aspect-ratio: 20/9; object-fit: contain; border-radius: 5% / 10%; mask-image: linear-gradient(to right, transparent, black 3%, black 97%, transparent), linear-gradient(transparent, black 4%, black 94%, transparent); mask-composite: intersect}
+#toggle {position: absolute; top: 6%; right: 1%; width: 44px; height: 44px; border-radius: 50%; background: var(--ink); color: white; border: 2px solid var(--paper); display: grid; place-items: center}
+#toggle svg {width: 21px; stroke-width: 3.5; fill: currentColor}
+#toggle.playing path:first-child, #toggle:not(.playing) path:last-child {display: none}
+figcaption {margin: 0 auto; font-size: 19px; color: var(--muted); max-width: 630px; min-height: 3.2em; text-wrap: balance}
+.faq {display: grid; grid-template-columns: 37% 1fr; padding: clamp(65px,10vw,145px) 4% clamp(55px,8vw,115px); align-items: start}
+.faq h2 {font-size: clamp(34px,3.8vw,48px); padding: 12px 0}
+details {border-bottom: 1px solid var(--line)}
+summary {list-style: none; font-size: 21px; font-weight: 850; letter-spacing: -.027em; padding: 21px 0; cursor: pointer; display: flex; justify-content: space-between; align-items: center}
+summary::-webkit-details-marker {display:none}
+summary::after {content: '+'; font-size: 26px; line-height: 1; padding: 0 0 0 15px}
+details[open] summary::after {content: '−'}
+details p {margin: 0 30px 18px 0; color: var(--muted); font-size: 17px}
+footer {padding: 37px 0 54px; border-top: 1px solid var(--line); gap: 22px}
+footer strong, .feedback {font-weight: 900}
+footer p {color: var(--muted); margin-top: 5px}
+.feedback {white-space: nowrap}
+dialog {border: none; background: transparent; overflow: visible; padding: 0; max-width: min(92vw, 1180px, 143vh)}
+dialog::backdrop {background: #211913de}
+dialog video {width: 100%; aspect-ratio: 16/9; display: block; border-radius: 21px; background: var(--paper)}
+#close {position: absolute; right: 0; top: -52px; color: var(--paper); font-size: 34px; line-height: 1; height: 44px; width: 44px; border: 1px solid #fff7; border-radius: 99px}
+body:has(dialog[open]) {overflow: hidden}
+@media (max-width: 1050px) {
+  .wrap {width: 90%}
+  .button {font-size: 16px; min-height: 53px; padding: 0 16px}
+  .actions {gap: 10px}
+  .tricks button {padding: 8px 15px}
+  .faq {padding-inline: 2%}
+}
+@media (max-width: 840px) {
+  header {padding-top: 16px}
+  .hero {grid-template-columns: 1fr; text-align: center; gap: 42px; padding: 50px 0 60px}
+  .intro {padding-left: 0}
+  h1 {margin-inline: auto; font-size: clamp(86px, 19vw, 125px)}
+  .intro p, .meta, .actions {margin-inline: auto; justify-content: center}
+  .intro p {width: min(100%,360px)}
+  .intro h2 {margin-bottom: 10px}
+  .actions {margin-block: 24px 12px}
+  .sun {width: min(70vw, 350px)}
+  .faq {grid-template-columns: 1fr; gap: 14px}
+  nav {gap: 25px}
+  footer {flex-wrap: wrap}
+  #toggle {top: 2%; right: 0}
+}
+@media (max-width: 540px) {
+  .logo {font-size: 22px; gap: 3px}
+  .logo img {width: 41px; height: auto}
+  nav {gap: 18px; font-size: 14px}
+  .git {gap: 2px}
+  .git svg {width: 12px}
+  .hero {padding-top: 34px; gap: 32px}
+  h1 {font-size: clamp(84px, 23vw, 107px)}
+  .intro p {font-size: 16px; max-width: 326px}
+  .intro h2 {font-size: 25px}
+  .button {min-height: 51px; font-size: 15px; padding: 0 15px; gap: 6px}
+  .button small {display: none}
+  .button svg {width: 17px}
+  .meta {font-size: 12px; gap: 6px}
+  .sun {width: min(72vw, 319px)}
+  .tricks {margin-top: 19px; gap: 6px}
+  .tricks button {font-size: 15px; padding: 8px 15px; min-height: 44px}
+  .switch {margin: 21px auto 16px}
+  .switch button {min-width: 83px; padding: 9px 15px}
+  .demo h2 {font-size: 31px}
+  #demo {width: 110%; margin-left: -5%}
+  #toggle {top: -60px; width: 38px; height: 38px; right: -2%}
+  figcaption, details p, footer {font-size: 16px}
+  summary {font-size: 19px}
+  footer {padding-block: 26px 39px}
+}
+@media (max-width: 380px) {
+  nav {gap: 12px}
+  .tricks button, .button {padding-inline: 10px; font-size: 14px}
+  .switch {margin-left: 0}
+  .switch button {min-width: 74px}
+  #toggle {right: 0}
+  .meta {font-size: 11px}
+  .intro h2 {font-size: 22px}
+}
+@media (prefers-reduced-motion: reduce) {
+  :root {scroll-behavior: auto}
+  button, .button, nav a {transition: none}
+}

@@ -1,0 +1,107 @@
+name: CI and releases
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  verify:
+    name: Test and package
+    if: github.event_name != 'push' || !github.event.deleted
+    runs-on: macos-26
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    outputs:
+      artifact-id: ${{ steps.assets.outputs.artifact-id }}
+      tested-commit: ${{ steps.version.outputs.commit }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check the version and release tag
+        id: version
+        shell: bash
+        run: |
+          version="$(plutil -extract CFBundleShortVersionString raw -o - Info.plist)"
+          if [[ ! "$version" =~ ^[0-9]+[.][0-9]+([.][0-9]+)?$ ]]; then
+            echo "::error::Expected a two- or three-component version in Info.plist"
+            exit 1
+          fi
+          if [[ "$GITHUB_REF_TYPE" == tag && "$GITHUB_REF_NAME" != "v$version" ]]; then
+            echo "::error::The release tag must be v$version"
+            exit 1
+          fi
+          echo "Building Mona $version"
+          commit="$(git rev-parse HEAD)"
+          echo "commit=$commit" >> "$GITHUB_OUTPUT"
+      - name: Check website
+        run: python3 scripts/check-site.py
+      - name: Run tests
+        run: ./test.sh
+      - name: Package and verify the universal app
+        shell: bash
+        run: |
+          ./scripts/package.sh "$RUNNER_TEMP/dist"
+          cd "$RUNNER_TEMP/dist"
+          shasum -a 256 -c SHA256SUMS
+      - name: Save the tested release files
+        id: assets
+        if: github.event_name == 'push' && github.ref_type == 'tag'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: Mona-macOS-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/dist/Mona-macOS.zip
+            ${{ runner.temp }}/dist/SHA256SUMS
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
+
+  release:
+    name: Publish the tested tag
+    needs: verify
+    if: github.event_name == 'push' && github.ref_type == 'tag' && needs.verify.outputs.artifact-id != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.verify.outputs.artifact-id }}
+          merge-multiple: true
+          path: dist
+      - name: Verify downloaded bytes
+        working-directory: dist
+        shell: bash
+        run: sha256sum Mona-macOS.zip | cmp - SHA256SUMS
+      - name: Create GitHub release
+        working-directory: dist
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TESTED_COMMIT: ${{ needs.verify.outputs.tested-commit }}
+        run: |
+          current="$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_REF_NAME" --jq .sha)"
+          if [[ "$current" != "$TESTED_COMMIT" ]]; then
+            echo "::error::The tag no longer points to the tested commit"
+            exit 1
+          fi
+          gh release create "$GITHUB_REF_NAME" Mona-macOS.zip SHA256SUMS \
+            --repo "$GITHUB_REPOSITORY" --verify-tag \
+            --title "Mona ${GITHUB_REF_NAME#v}" --notes-file - <<'NOTES'
+          **Mona for macOS 14 or later** · Universal download for Apple silicon (arm64) and Intel (x86_64).
+
+          The app is ad-hoc signed. It has no Developer ID signature or Apple notarization, so macOS may block it on first launch.
+
+          - Download both files and run `shasum -a 256 -c SHA256SUMS` in their folder to verify the ZIP.
+          - To build locally, download this tag’s source, open its directory on a Mac with Xcode installed and run `./build.sh "$PWD/Mona.app"`. For a universal ZIP, run `./scripts/package.sh`.
+
+          Original cat cursor concept by **Bitan Paul** · [Original demo](https://cat-cursor-xi.vercel.app/) · [Original post](https://x.com/bitan_builds/status/2136065279038029899)
+          NOTES

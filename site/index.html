@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#fff9ef">
+  <meta name="description" content="Meet Mona, a native desktop cat for macOS. Try a trick, watch her chase the pointer or download the app.">
+  <meta property="og:title" content="Mona · A desktop cat for macOS">
+  <meta property="og:description" content="A little companion that follows your pointer, pounces and naps on your Mac.">
+  <meta property="og:image" content="https://himself65.github.io/Mona/assets/cover.jpg">
+  <title>Mona · A little cat for your Mac</title>
+  <link rel="icon" href="assets/icon.png">
+  <link rel="preload" href="assets/nunito.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="styles.css">
+  <script defer src="app.js"></script>
+</head>
+<body id="top">
+  <header class="wrap">
+    <a class="logo" href="#top"><img src="assets/icon.png" alt="" width="52" height="52">Mona</a>
+    <nav aria-label="Navigation">
+      <a href="#play">In motion</a>
+      <a href="#faq">FAQ</a>
+      <a href="https://github.com/himself65/Mona" class="git">GitHub
+        <svg aria-hidden="true" viewBox="0 0 20 20"><path d="M4 16 16 4M5 4h11v11" /></svg>
+      </a>
+    </nav>
+  </header>
+  <main>
+    <section class="hero wrap" aria-labelledby="name">
+      <div class="intro">
+        <h1 id="name">Mona<svg viewBox="0 0 66 60" aria-hidden="true"><path d="M8 35Q10 22 17 9M21 42Q31 26 50 16M30 53Q43 47 60 48"/></svg></h1>
+        <h2>A little cat for your Mac.</h2>
+        <p>She chases your cursor, pounces when you click, and curls up in bed when she’s tired.</p>
+        <div class="actions">
+          <a class="button primary" href="https://github.com/himself65/Mona/releases/latest/download/Mona-macOS.zip">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg>
+            <span>Download Mona</span>
+          </a>
+          <button id="watch" class="button" aria-haspopup="dialog">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" stroke="none" d="M6 4.7a1.8 1.8 0 0 1 2.7-1.55l12 7.3a1.8 1.8 0 0 1 0 3.1l-12 7.3A1.8 1.8 0 0 1 6 19.3Z"/></svg>
+            <span>Watch film</span><small>0:42</small>
+          </button>
+        </div>
+        <div class="meta">macOS 14+<i>·</i>Apple silicon &amp; Intel<i>·</i><a href="#install">Install notes</a></div>
+      </div>
+      <div class="stage">
+        <div class="sun">
+          <svg class="sky" aria-hidden="true" viewBox="0 0 500 500">
+            <path class="trail" d="M-45 333C23 344 82 297 49 277C23 265 19 317 82 282Q94 274 105 251"/>
+            <path fill="#fffaf0" stroke="none" d="M102 94q1 17 14 21-13 4-14 21-3-17-15-21 13-4 15-21m286 233q2 14 12 18-10 3-12 16-2-13-12-16 10-4 12-18m19-223q2 27 21 32-19 7-21 33-3-26-22-33 20-5 22-32"/>
+            <path class="cursor" d="M0 0 10 42 18 31 30 47 37 42 25 26 40 23Z" />
+          </svg>
+          <button id="cat" aria-label="Say hello to Mona">
+            <img src="assets/stand.webp" alt="" width="900" height="900" fetchpriority="high">
+          </button>
+        </div>
+        <div class="tricks" role="group" aria-label="Try a trick">
+          <button data-action="knead">Knead</button>
+          <button data-action="peek">Peek</button>
+          <button data-action="hug">Hug</button>
+          <button data-action="dance">Dance</button>
+        </div>
+        <span class="sr" role="status" id="reaction"></span>
+      </div>
+    </section>
+    <section class="demo wrap" id="play" aria-labelledby="show">
+      <h2 id="show">She has her own pace.</h2>
+      <div class="switch" role="group" aria-label="Choose a scene">
+        <button data-scene="desk" aria-pressed="true">Chase</button>
+        <button data-scene="nap" aria-pressed="false">Nap</button>
+        <button data-scene="relay" aria-pressed="false">Leap</button>
+      </div>
+      <figure>
+        <video id="demo" width="1320" height="594" muted playsinline loop preload="none" poster="assets/desk.jpg" src="assets/desk.mp4" aria-label="Mona in motion"></video>
+        <button id="toggle" aria-label="Play"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5 18 12 7 19Z"/><path d="M8 5v14M16 5v14"/></svg></button>
+        <figcaption aria-live="polite">
+          <span data-caption="desk">Slow down and she stalks. Move too fast and she’ll stop to look for you. Your clicks pass through to the app below.</span>
+          <span data-caption="nap" hidden>When she’s tired, she heads back to bed. A tap on the bed wakes her. You can also send her to bed from the menu bar.</span>
+          <span data-caption="relay" hidden>She runs off one display and leaps into the next. With two Macs, try the experimental pairing mode on your local network.</span>
+        </figcaption>
+      </figure>
+    </section>
+    <section class="faq wrap" id="faq" aria-labelledby="questions">
+      <h2 id="questions">Good to know</h2>
+      <div>
+        <details id="install">
+          <summary>How do I install Mona?</summary>
+          <p>On macOS 14 or later, unzip the download and move Mona.app to Applications. Click the paw in the menu bar to reopen the window.</p>
+          <p>This build is ad hoc signed and hasn’t been notarized by Apple. macOS may block it. You can review the code and <a href="https://github.com/himself65/Mona#build">build it locally</a>.</p>
+        </details>
+        <details>
+          <summary>Where can I try the tricks?</summary>
+          <p>Open Tricks in Mona. Click the left button three times to knead, or alternate left and right four times for a dance. Try it in the practice area first, since desktop clicks still reach other apps.</p>
+        </details>
+        <details>
+          <summary>What can Mona see?</summary>
+          <p>Basic play uses pointer motion and clicks locally. You don’t need screen recording. Optional Accessibility access lets her recognize controls like window buttons by role and position, without reading their text.</p>
+        </details>
+        <details>
+          <summary>Does it work across two Macs?</summary>
+          <p>On one Mac, just move to another display. For two Macs, set up Universal Control and pair Mona on the same local network. This optional preview shares handoff events and cat state, keeping pointer paths local. Fast reversals can miss a handoff.</p>
+        </details>
+      </div>
+    </section>
+  </main>
+  <footer class="wrap">
+    <div>
+      <strong>Mona is an independent hobby project.</strong>
+      <p>Inspired by <a href="https://x.com/bitan_builds/status/2136065279038029899">Bitan Paul (@bitan_builds)</a>’s <a href="https://cat-cursor-xi.vercel.app/#sheet">Cat cursor</a>.</p>
+    </div>
+    <a class="feedback" href="https://github.com/himself65/Mona/issues">Send feedback ↗</a>
+  </footer>
+  <dialog aria-label="Mona film">
+    <button id="close" aria-label="Close" autofocus>×</button>
+    <video id="film" controls playsinline preload="none" src="assets/mona.mp4" poster="assets/cover.jpg" aria-label="Mona · A desktop cat for your Mac"></video>
+  </dialog>
+</body>
+</html>
