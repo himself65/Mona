@@ -725,7 +725,8 @@ struct Motion {
         private func ending() -> Trick {
             if release != .none { return release }
             guard beats.count >= 3 else { return .none }
-            if beats.count>=6, let last = beats.last, last.time-beats[0].time <= 0.74,
+            // Six clicks in a second is quick, but still possible on a trackpad.
+            if beats.count>=6, let last = beats.last, last.time-beats[0].time <= 1,
                beats.allSatisfy({ $0.pose == .left }) { return .flop }
             let final = beats.suffix(3).map { $0.pose }
             if final[0] == final[1] {

@@ -8,6 +8,10 @@ Teemo is a little desktop cat for macOS, a seal point with blue eyes and white m
 
 There is no download. [Build from source](#build), then move `Teemo.app` to Applications. Close the window to keep Teemo on the desktop. Click the cat face in the menu bar to bring the window back.
 
+## Dress up
+
+In **Settings → Accessory**, choose **Santa Hat**. It stays on through every pose, nap and trick. To add another accessory, see `Accessory` in [LiveCat.swift](Sources/LiveCat.swift) and `santaHat` in [Cat.metal](Renderer/Cat.metal).
+
 > The guide below comes from Mona and still uses that name. The website in `site` and the videos in `Docs` also show Mona.
 
 ## Play
@@ -23,15 +27,17 @@ There is no download. [Build from source](#build), then move `Teemo.app` to Appl
 
 The floating cat lets clicks through to the app underneath. Use the **Tricks** practice area for these gestures.
 
-| Try this | Mona’s response |
-| --- | --- |
-| Three left clicks | Knead |
-| Three right clicks | Peekaboo |
-| Left, left, right or right, right, left | Air Swat |
-| Alternate left and right four times | Wiggle |
-| Briefly hold both buttons and release | Hug |
-| Hold left for about 0.75 seconds and release | Bounce |
-| Six quick left clicks | Roll Over |
+| Mouse | Trackpad | Response |
+| --- | --- | --- |
+| Three left clicks | Three clicks | Knead |
+| Three right clicks | Three two-finger clicks | Peekaboo |
+| Left, left, right or right, right, left | 1, 1, 2 fingers or 2, 2, 1 | Air Swat |
+| Alternate left and right four times | Alternate 1 and 2 fingers four times | Wiggle |
+| Briefly hold both buttons and release | Pinch two fingers together | Hug |
+| Hold left for about 0.75 seconds and release | Press for about 0.75 seconds and release | Bounce |
+| Six left clicks within a second | Six clicks within a second | Roll Over |
+
+Choose **Trackpad** or **Mouse** at the top of **Tricks** to see the matching instructions. The pinch works in that practice area only.
 
 ## Across displays
 

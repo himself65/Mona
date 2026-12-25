@@ -62,8 +62,28 @@ extension Moment {
     }
 }
 
+/// Something the cat wears. To add one, model it beside santaHat in Cat.metal
+/// and give it the next rigID. Saved by raw value.
+enum Accessory: String, CaseIterable {
+    case none, santaHat
+    var rigID: Float {
+        switch self {
+        case .none: return 0
+        case .santaHat: return 1
+        }
+    }
+    var title: String {
+        switch self {
+        case .none: return String(localized: "None")
+        case .santaHat: return String(localized: "Santa Hat")
+        }
+    }
+}
+
 final class LiveCat {
     static let shared = LiveCat()
+    /// Worn in every live view. Cached miniatures belong to the previous look.
+    var accessory = Accessory.none { didSet { if accessory != oldValue { miniatures.removeAll() } } }
     typealias Vec = SIMD4<Float>
     private var gpu:KittenGPU?
     private struct Frame:Hashable { let pose,motion,previous,scroll:Vec; let expression:Expression; let turning:Float; let gaze:SIMD3<Float>; let pounce,edgeLeap:Float; let trick:SIMD3<Float>; let side:Int }
@@ -94,7 +114,7 @@ final class LiveCat {
         do {
             if m.previous == nil, let pair = miniatures[frame] { (image,joints) = pair }
             else {
-                (image,joints) = try renderer.image(frame.pose,motion:frame.motion,previous:frame.previous,turning:frame.turning,gaze:frame.gaze,pounce:frame.pounce,trick:frame.trick,edgeLeap:frame.edgeLeap,scroll:frame.scroll,expression:frame.expression.rig,source:m.rigSource,side:side)
+                (image,joints) = try renderer.image(frame.pose,motion:frame.motion,previous:frame.previous,turning:frame.turning,gaze:frame.gaze,pounce:frame.pounce,trick:frame.trick,edgeLeap:frame.edgeLeap,scroll:frame.scroll,expression:frame.expression.rig,source:m.rigSource,accessory:accessory.rigID,side:side)
                 if rect.width <= 72 && m.previous == nil {
                     if miniatures.count >= 160 { miniatures.removeAll(keepingCapacity:true) }
                     miniatures[frame] = (image,joints)

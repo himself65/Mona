@@ -33,6 +33,8 @@ struct Cat {
     float arch, phase, yaw, blink, voice, lean, tilt, turn, topple, bow;
     float earFold, earFlick, tailSwing, tumble, rollY, spiral, drowsy, quality;
     float3 head, shoulder, hip, foot[4], knee[4], hock[4], wrist[4], tail[7];
+    int accessory; // 0 none, 1 Santa hat
+    float3 hatBend, hatTip;
 };
 
 // Solve a pair of segments in the plane of the limb. The foreleg folds
@@ -623,7 +625,33 @@ float3 headPt(float3 p,constant Cat &c) {
     return h;
 }
 
-struct Field { float d, head, ear, plume, point, feet, tongue; };
+// Accessories live in head space, so they follow every turn, tilt and roll.
+// Gravity picks where the pompom hangs. Solve it once per frame.
+inline void wearAccessory(thread Cat &c,int accessory) {
+    c.accessory=accessory;
+    if(accessory==0) return;
+    float3 down=float3(0,-1,0);
+    down.xy=rot(down.xy,-c.topple); down.yz=rot(down.yz,-c.tumble);
+    down.xz=rot(down.xz,c.turn); down.xy=rot(down.xy,-c.tilt); down.yz=rot(down.yz,c.bow);
+    down.y=min(down.y,.15f);
+    c.hatBend=float3(.040f,.760f,.010f);
+    c.hatTip=c.hatBend+.365f*normalize(float3(.62f,.30f,.75f)+.55f*down);
+}
+struct Hat { float d, trim; };
+Hat santaHat(float3 h,constant Cat &c) {
+    // Skip the detail far away. The bound stays below the true distance.
+    float away=length(h-float3(.07f,.62f,.08f))-.62f;
+    if(away>.25f) return {away,away};
+    float fluff=.007f*sin(41.f*h.x)*sin(43.f*h.y+1.f)*sin(39.f*h.z);
+    float3 q=h-float3(0,.462f,.035f);
+    float brim=length(float2(length(q.xz)-.245f,q.y))-.078f;
+    float trim=min(brim,length(h-c.hatTip)-.104f)+fluff;
+    float cone=cap(h,float3(0,.450f,.032f),c.hatBend,.262f,.128f);
+    cone=blend(cone,cap(h,c.hatBend,c.hatTip,.128f,.055f),.070f);
+    return {min(cone,trim),trim};
+}
+
+struct Field { float d, head, ear, plume, point, feet, tongue, hat; };
 Field field(float3 p,constant Cat &c) {
     float3 h=headPt(p,c);
     float3 q=h; q.x=abs(q.x);
@@ -684,7 +712,8 @@ Field field(float3 p,constant Cat &c) {
         tongue=blend(cap(pt,lip,mid,width,width),cap(pt,mid,tip,width,width),.023f);
     }
     float fur=blend(body,head,c.pose==Groom?.047f:.126f);
-    return {min(fur,tongue),head,ear,tail,point,feet,tongue};
+    float hat=c.accessory==1?santaHat(h,c).d:10.f;
+    return {min(min(fur,tongue),hat),head,ear,tail,point,feet,tongue,hat};
 }
 
 float3 shade(float3 p, float3 rd, constant Cat &c) {
@@ -843,6 +872,14 @@ float3 shade(float3 p, float3 rd, constant Cat &c) {
         float seam=exp(-sq(h.x/.012f)-sq((h.y+.262f)/.03f));
         rgb=mix(float3(.731f,.188f,.247f),float3(1.f,.478f,.542f),
                 saturate(.32f+.22f*light+.18f*ao-.34f*seam+.52f*smoothstep(.24f,.338f,-h.y)));
+    }
+    if(f.hat<.004f) {
+        float3 cloth=float3(.835f,.125f,.145f);
+        float3 wool=float3(1.f,.985f,.955f);
+        bool trimmed=santaHat(h,c).trim<.004f;
+        rgb=(trimmed?wool:cloth)*(1.f-float3(.62f,.70f,.72f)*(1.35f*shadow));
+        if(trimmed) rgb-=float3(.10f,.09f,.07f)*pow(rim,2.f); // Keep white wool apart from the white outline.
+        else rgb+=float3(.11f,.045f,.045f)*saturate(light);
     }
     return saturate(rgb);
 }
@@ -1380,6 +1417,7 @@ kernel void poseRig(constant float4 *params [[buffer(0)]],device Cat &rig [[buff
         crossfade(c,other,prev.z);
     }
     c.quality=p.w;
+    wearAccessory(c,int(params[5].z));
     rig=c;
     joints[0]=project(c.head,c);
     joints[1]=project(c.shoulder,c);

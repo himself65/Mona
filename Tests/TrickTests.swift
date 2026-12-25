@@ -87,6 +87,8 @@ import Foundation
                 play([1,2,1],expect:.none,fps:fps,source:source)
                 play([1,2,1,2],expect:.dance,fps:fps,source:source)
                 play([1,1,1,1,1,1],expect:.flop,fps:fps,spacing:0.10,hold:0.045,source:source)
+                play([1,1,1,1,1,1],expect:.flop,fps:fps,spacing:0.18,hold:0.045,source:source)
+                play([1,1,1,1,1,1],expect:.knead,fps:fps,spacing:0.22,hold:0.045,source:source)
                 play([2,2,2],expect:.none,fps:fps,spacing:0.48,source:source)
             }
             play([1],expect:.bounce,fps:fps,hold:0.76)

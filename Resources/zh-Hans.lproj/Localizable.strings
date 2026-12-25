@@ -37,9 +37,8 @@
 "Click here to practice" = "在这里点按鼠标";
 "Click Start Learning. Within 5 seconds, find a question mark pointer and hold it still." = "开始后，在 5 秒内移到会出现问号光标的地方，停在那里等它记住。";
 "Click the bed to wake Teemo." = "回窝后，点一下猫窝就能叫醒。";
-"Click the left or right mouse button here, or hold both together." = "在这里按鼠标左键、右键，或同时按住两键。";
+"Click the left or right mouse button here, or hold both together. On a trackpad, click with one or two fingers, or pinch." = "在这里按鼠标左键、右键，或同时按住两键。使用触控板时，用单指或双指点按，或双指捏合。";
 "Click the yarn ball to make Teemo bat it, or drag it to play." = "点一下毛线球让小猫拍球，或拖着球逗它";
-"Click to play" = "点击播放";
 "Click to wake Teemo" = "点一下，叫 Teemo 回来";
 "Close" = "关闭";
 "Close Window" = "关闭窗口";
@@ -326,3 +325,25 @@
 "Comfort" = "舒适度";
 "Startle" = "受惊程度";
 "Quiet time left" = "独处剩余时间";
+
+/* Accessories */
+"Accessory" = "配饰";
+"None" = "无";
+"Santa Hat" = "圣诞帽";
+
+/* Trackpad tricks */
+"Trackpad" = "触控板";
+"Mouse" = "鼠标";
+"Input device" = "输入设备";
+"Click three times" = "单指连按 3 次";
+"Two-finger click three times" = "双指连按 3 次";
+"Click with 1, 1, 2 fingers or 2, 2, 1" = "单指、单指、双指，或双、双、单";
+"Click with 1, 2, 1, 2 fingers" = "单指、双指、单指、双指，交替点按";
+"Pinch two fingers together" = "双指捏合";
+"Press for 0.75 s, then release" = "单指按住 0.75 秒再松开";
+"Click six times quickly" = "单指快速连按 6 次";
+"Lift your finger" = "抬起手指试试";
+"One finger" = "单指";
+"Two fingers" = "双指";
+"Pinch" = "捏合";
+"With Tap to Click on, you can tap. Press down for Bounce." = "开启“轻点来点按”后也可轻点。“弹一下”需要按下并按住。";

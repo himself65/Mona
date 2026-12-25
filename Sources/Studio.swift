@@ -5,15 +5,42 @@ let graphite2 = Color(white:0.36)
 let yellow = Color(red:1,green:0.78,blue:0.23)
 let paper = Color(red:0.917,green:0.914,blue:0.909)
 
+private extension Pose {
+    /// The one angle each sheet in Renderer/Bake.swift was drawn from, or nil
+    /// if the sheet covers every heading.
+    var sheetYaw: Double? {
+        switch self {
+        case .sniff: return 0.84
+        case .left: return 0.36
+        case .right: return -0.36
+        case .both, .purr, .loading: return 0
+        case .yarn: return 0.85
+        case .roll: return 1.08
+        case .sleep, .lie, .wake: return 0.6
+        case .stretch: return 0.98
+        case .meow: return 0.24
+        case .dizzy: return 0.45
+        case .sit: return 0.59
+        case .groom: return Pose.groomYaw
+        default: return nil
+        }
+    }
+}
+
 struct Kitten: View {
     var pose: Pose
     var time: Double
     var yaw: Double = -0.68
+    var accessory = Accessory.none
     var body: some View {
         Canvas { context, size in
             context.withCGContext { g in
-                SpriteBank.main.draw(.init(pose:pose,time:time,facingLeft:yaw<0,yaw:yaw),
-                                     in:g,rect:CGRect(origin:.zero,size:size))
+                let rect = CGRect(origin:.zero,size:size)
+                func moment(_ yaw:Double) -> Moment { .init(pose:pose,time:time,facingLeft:yaw<0,yaw:yaw) }
+                // The sprite sheets have no accessories. Draw those live, at
+                // the angle the sheet would have used.
+                if accessory == .none { SpriteBank.main.draw(moment(yaw),in:g,rect:rect) }
+                else { LiveCat.shared.draw(moment(pose.sheetYaw.map { yaw<0 ? -$0 : $0 } ?? yaw),in:g,rect:rect) }
             }
         }.aspectRatio(1,contentMode:.fit)
     }
@@ -44,7 +71,7 @@ private struct Tabs: View {
 
     var body: some View {
         HStack(spacing:5) {
-            Kitten(pose:.idle,time:0.5,yaw:0).frame(width:43,height:43)
+            Kitten(pose:.idle,time:0.5,yaw:0,accessory:pet.accessory).frame(width:43,height:43)
             Text("Teemo").font(.system(size:21,weight:.heavy,design:.rounded)).tracking(-0.6)
             Spacer()
             if pet.enabled && pet.relay.here {
@@ -640,7 +667,7 @@ private struct ActionButton: View {
                     Ellipse().fill(active ? yellow : (hover ? .white : .clear))
                         .frame(width:width*0.67,height:width*0.153)
                         .offset(y:-width*0.071)
-                    Kitten(pose:pose,time:sampleTime,yaw:pose == .groom ? Pose.groomYaw : -0.9)
+                    Kitten(pose:pose,time:sampleTime,yaw:pose == .groom ? Pose.groomYaw : -0.9,accessory:pet.accessory)
                         .frame(width:width*0.79,height:width*0.79)
                 }
                 Text(pose.title).font(.system(size:12,weight:active ? .semibold : .medium))
@@ -702,7 +729,7 @@ private struct Settings: View {
     var body: some View {
         HStack(spacing:24) {
             VStack(spacing:3) {
-                Kitten(pose:.sit,time:0.6,yaw:0.54).frame(width:202,height:202)
+                Kitten(pose:.sit,time:0.6,yaw:0.54,accessory:pet.accessory).frame(width:202,height:202)
                 Text(pet.displayName).font(.system(size:17,weight:.semibold)).lineLimit(1).frame(maxWidth:202)
                 Text(!pet.relay.here ? String(localized: "On the other Mac") : pet.enabled ? pet.den.title : String(localized: "Hidden")).font(.caption).foregroundStyle(graphite2)
             }
@@ -711,6 +738,13 @@ private struct Settings: View {
                     Text(String(localized: "Name"))
                     Spacer()
                     TextField("Teemo",text:$pet.title).textFieldStyle(.roundedBorder).frame(width:163)
+                }
+                HStack {
+                    Text(String(localized: "Accessory"))
+                    Spacer()
+                    Picker(String(localized: "Accessory"),selection:$pet.accessory) {
+                        ForEach(Accessory.allCases,id:\.self) { Text($0.title).tag($0) }
+                    }.labelsHidden().frame(width:142).disabled(!LiveCat.shared.ready)
                 }
                 HStack {
                     Text(String(localized: "Show Desktop Cat"))

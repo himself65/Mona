@@ -37,9 +37,8 @@
 "Click here to practice" = "Click here to practice";
 "Click Start Learning. Within 5 seconds, find a question mark pointer and hold it still." = "Click Start Learning. Within 5 seconds, find a question mark pointer and hold it still.";
 "Click the bed to wake Teemo." = "Click the bed to wake Teemo.";
-"Click the left or right mouse button here, or hold both together." = "Click the left or right mouse button here, or hold both together.";
+"Click the left or right mouse button here, or hold both together. On a trackpad, click with one or two fingers, or pinch." = "Click the left or right mouse button here, or hold both together. On a trackpad, click with one or two fingers, or pinch.";
 "Click the yarn ball to make Teemo bat it, or drag it to play." = "Click the yarn ball to make Teemo bat it, or drag it to play.";
-"Click to play" = "Click to play";
 "Click to wake Teemo" = "Click to wake Teemo";
 "Close" = "Close";
 "Close Window" = "Close Window";
@@ -326,3 +325,25 @@
 "Comfort" = "Comfort";
 "Startle" = "Startle";
 "Quiet time left" = "Quiet time left";
+
+/* Accessories */
+"Accessory" = "Accessory";
+"None" = "None";
+"Santa Hat" = "Santa Hat";
+
+/* Trackpad tricks */
+"Trackpad" = "Trackpad";
+"Mouse" = "Mouse";
+"Input device" = "Input device";
+"Click three times" = "Click three times";
+"Two-finger click three times" = "Two-finger click three times";
+"Click with 1, 1, 2 fingers or 2, 2, 1" = "Click with 1, 1, 2 fingers or 2, 2, 1";
+"Click with 1, 2, 1, 2 fingers" = "Click with 1, 2, 1, 2 fingers";
+"Pinch two fingers together" = "Pinch two fingers together";
+"Press for 0.75 s, then release" = "Press for 0.75 s, then release";
+"Click six times quickly" = "Click six times quickly";
+"Lift your finger" = "Lift your finger";
+"One finger" = "One finger";
+"Two fingers" = "Two fingers";
+"Pinch" = "Pinch";
+"With Tap to Click on, you can tap. Press down for Bounce." = "With Tap to Click on, you can tap. Press down for Bounce.";

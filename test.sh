@@ -47,6 +47,8 @@ xcrun swiftc "${opts[@]}" "${rig[@]}" Tests/RigTests.swift -o "$tmp/rig"
 run_native rig
 xcrun swiftc "${opts[@]}" "${rig[@]}" Tests/ExpressionTests.swift -o "$tmp/expressions"
 run_native expressions
+xcrun swiftc "${opts[@]}" "${rig[@]}" Tests/AccessoryTests.swift -o "$tmp/accessories"
+run_native accessories
 xcrun swiftc "${opts[@]}" Sources/CursorSense.swift Tests/CursorTests.swift -o "$tmp/cursors"
 run_native cursors
 xcrun swiftc "${opts[@]}" Sources/ElementSense.swift Tests/ElementTests.swift -o "$tmp/elements"

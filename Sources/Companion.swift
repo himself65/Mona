@@ -13,6 +13,7 @@ final class Companion {
         return name.isEmpty ? "Teemo" : String(name.prefix(16))
     }
     var size: Double { didSet { defaults.set(size,forKey:"size") } }
+    var accessory: Accessory { didSet { defaults.set(accessory.rawValue,forKey:"accessory"); LiveCat.shared.accessory = accessory } }
     var enabled: Bool { didSet { defaults.set(enabled,forKey:"enabled"); onVisibility?() } }
     var voice: Bool { didSet { defaults.set(voice,forKey:"voice"); if !voice { audio?.stop() } } }
     var nap: Double { didSet { defaults.set(nap,forKey:"nap") } }
@@ -68,10 +69,12 @@ final class Companion {
         controlReactions = defaults.bool(forKey:"controlReactions")
         title = defaults.string(forKey:"title") ?? "Teemo"
         size = min(128,max(42,defaults.double(forKey:"size")))
+        accessory = defaults.string(forKey:"accessory").flatMap(Accessory.init) ?? .none
         enabled = defaults.bool(forKey:"enabled")
         voice = defaults.bool(forKey:"voice")
         nap = defaults.double(forKey:"nap")
         recorded = FileManager.default.fileExists(atPath:voiceURL.path)
+        LiveCat.shared.accessory = accessory
     }
 
     var voiceURL: URL { folder.appendingPathComponent("Voice.audio") }
