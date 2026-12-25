@@ -672,7 +672,11 @@ private struct Settings: View {
                     Toggle(String(localized: "Enable meow sound"),isOn:$pet.voice).toggleStyle(.switch).labelsHidden()
                 }
                 HStack {
-                    Label(String(localized: "Reopen from the paw in the menu bar"),systemImage:"pawprint.fill").font(.caption)
+                    Label {
+                        Text(String(localized: "Click the cat in the menu bar to reopen"))
+                    } icon: {
+                        Image(nsImage: MenuIcon.image()).resizable().frame(width: 14, height: 14)
+                    }.font(.caption)
                     Spacer()
                     Button(String(localized: "Quit Mona")) { NSApp.terminate(nil) }.buttonStyle(.plain).font(.callout)
                 }.foregroundStyle(graphite2)

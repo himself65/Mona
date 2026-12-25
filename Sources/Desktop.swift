@@ -363,9 +363,8 @@ final class MonaApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private func makeMenus() {
         status = NSStatusBar.system.statusItem(withLength:NSStatusItem.squareLength)
         if let button = status.button {
-            let icon = NSImage(systemSymbolName:"pawprint.fill",accessibilityDescription:"Mona")!
-            icon.isTemplate = true
-            button.image = icon; button.toolTip = String(localized: "Mona Settings")
+            button.image = MenuIcon.image()
+            button.toolTip = String(localized: "Mona Settings")
         }
         status.menu = menu; menu.delegate = self
         menuNeedsUpdate(menu)
@@ -456,7 +455,12 @@ final class MonaApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
         let audio = try? AVAudioPlayer(contentsOf:Bundle.main.url(forResource:"Meow",withExtension:"wav")!)
         verify((audio?.duration ?? 0)>0.5,"decodable meow")
-        verify(status.button?.image != nil && menu.items.count >= 5,"menu")
+        verify(status.button?.image?.isTemplate == true && menu.items.count >= 5,"menu")
+        let face = MenuIcon.path()
+        verify(face.contains(CGPoint(x: 9, y: 7), using: .evenOdd) &&
+               !face.contains(CGPoint(x: 5.5, y: 9.5), using: .evenOdd) &&
+               !face.contains(CGPoint(x: 12.5, y: 9.5), using: .evenOdd),
+               "menu cat face and transparent eyes")
         verify(desktop.window.ignoresMouseEvents && desktop.window.styleMask.contains(.nonactivatingPanel),"pointer passthrough")
         screenshot("Studio",studio.contentView!)
         Task { @MainActor in

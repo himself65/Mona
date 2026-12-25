@@ -12,7 +12,7 @@ Mona is a little desktop cat for macOS. She chases your cursor, pounces when you
 
 ## Install
 
-Unzip `Mona-macOS.zip`, move `Mona.app` to Applications and open it. Close the window to keep Mona on the desktop. Click the paw in the menu bar to bring the window back.
+Unzip `Mona-macOS.zip`, move `Mona.app` to Applications and open it. Close the window to keep Mona on the desktop. Click the cat face in the menu bar to bring the window back.
 
 The download is ad hoc signed and has no Apple notarization. macOS may block the first launch. You can [build from source](#build) with Xcode. To check the downloaded ZIP, save `SHA256SUMS` beside it and run `shasum -a 256 -c SHA256SUMS` in that folder.
 
